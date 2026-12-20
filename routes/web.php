@@ -19,6 +19,9 @@ Route::middleware(['auth', 'role:Owner,Kasir'])->group(function () {
 
 Route::middleware(['auth', 'role:Owner'])->group(function () {
     Route::get('/laporan/export', [App\Http\Controllers\LaporanController::class, 'exportCsv'])->name('laporan.export');
+    Route::post('/laporan/opname-produk', [App\Http\Controllers\LaporanController::class, 'simpanOpnameProduk'])->name('laporan.opname_produk');
+    Route::post('/laporan/opname-bahan', [App\Http\Controllers\LaporanController::class, 'simpanOpnameBahan'])->name('laporan.opname_bahan');
+    Route::delete('/laporan/transaksi/{transaksi}', [App\Http\Controllers\LaporanController::class, 'voidTransaksi'])->name('laporan.void_transaksi');
     Route::resource('karyawan', App\Http\Controllers\KaryawanController::class);
     Route::resource('kategori', App\Http\Controllers\KategoriController::class);
     Route::resource('produk', App\Http\Controllers\ProdukController::class);
@@ -35,8 +38,9 @@ Route::middleware(['auth', 'role:Owner,Stock_Admin'])->group(function () {
 Route::middleware(['auth', 'role:Owner,Kasir'])->group(function () {
     Route::get('/kasir', [App\Http\Controllers\KasirController::class, 'index'])->name('kasir.index');
     Route::post('/kasir', [App\Http\Controllers\KasirController::class, 'store'])->name('kasir.store');
+    Route::post('/kasir/stok-etalase', [App\Http\Controllers\KasirController::class, 'tambahStokEtalase'])->name('kasir.stok_etalase');
     Route::get('/kasir/cetak/{id}', [App\Http\Controllers\KasirController::class, 'cetak'])->name('kasir.cetak');
-    Route::resource('pelanggan', App\Http\Controllers\PelangganController::class)->only(['index', 'store', 'destroy']);
+    Route::resource('pelanggan', App\Http\Controllers\PelangganController::class)->only(['index', 'store', 'update', 'destroy']);
 
     // Manajemen Shift Kasir
     Route::get('/shift', [App\Http\Controllers\ShiftKasirController::class, 'index'])->name('shift.index');

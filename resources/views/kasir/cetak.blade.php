@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cetak Struk #{{ $transaksi->id_transaksi }}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <style>
         @page {
             margin: 0;
@@ -63,7 +64,7 @@
 <body>
 
     <div class="header text-center">
-        <h2>KANDE-KANDE POS</h2>
+        <h2>Kandakande</h2>
         <p>Jl. Skripsi Rehan No. 123</p>
         <p>Telp: 08123456789</p>
     </div>
@@ -103,16 +104,26 @@
 
     <div class="divider"></div>
 
+    @php
+        $totalDiskonStruk = 0;
+        $subtotalAwalStruk = 0;
+    @endphp
     <table>
         @foreach($transaksi->details as $detail)
+            @php
+                $hargaKotorBaris = $detail->harga_satuan * $detail->qty_beli;
+                $diskonBaris = max(0, round($hargaKotorBaris - $detail->subtotal));
+                $totalDiskonStruk += $diskonBaris;
+                $subtotalAwalStruk += $hargaKotorBaris;
+            @endphp
             <tr>
                 <td colspan="3">{{ $detail->produk->nama_produk ?? 'Produk Dihapus' }}</td>
             </tr>
             <tr>
                 <td>{{ $detail->qty_beli }} x {{ number_format($detail->harga_satuan, 0, ',', '.') }}</td>
                 <td class="text-right">
-                    @if($detail->potongan_diskon > 0)
-                        <br><small>- (Disc: {{ number_format($detail->potongan_diskon, 0, ',', '.') }})</small>
+                    @if($diskonBaris > 0)
+                        <small>-Disc {{ number_format($diskonBaris, 0, ',', '.') }}</small>
                     @endif
                 </td>
                 <td class="text-right font-bold">{{ number_format($detail->subtotal, 0, ',', '.') }}</td>
@@ -122,10 +133,37 @@
 
     <div class="divider"></div>
 
+    @php
+        $totalTagihanStruk = round((float) $transaksi->total_belanja);
+        $uangDiterimaStruk = !is_null($transaksi->uang_diterima)
+            ? round((float) $transaksi->uang_diterima)
+            : $totalTagihanStruk;
+        $kembalianStruk = !is_null($transaksi->kembalian)
+            ? round((float) $transaksi->kembalian)
+            : max(0, $uangDiterimaStruk - $totalTagihanStruk);
+    @endphp
     <table>
+        @if($totalDiskonStruk > 0)
+            <tr>
+                <td>Subtotal:</td>
+                <td class="text-right">Rp {{ number_format($subtotalAwalStruk, 0, ',', '.') }}</td>
+            </tr>
+            <tr>
+                <td>Diskon:</td>
+                <td class="text-right">-Rp {{ number_format($totalDiskonStruk, 0, ',', '.') }}</td>
+            </tr>
+        @endif
         <tr>
             <td class="font-bold">TOTAL:</td>
-            <td class="text-right font-bold" style="font-size: 14px;">Rp {{ number_format($transaksi->total_belanja, 0, ',', '.') }}</td>
+            <td class="text-right font-bold" style="font-size: 14px;">Rp {{ number_format($totalTagihanStruk, 0, ',', '.') }}</td>
+        </tr>
+        <tr>
+            <td>Uang Diterima:</td>
+            <td class="text-right">Rp {{ number_format($uangDiterimaStruk, 0, ',', '.') }}</td>
+        </tr>
+        <tr>
+            <td class="font-bold">Kembalian:</td>
+            <td class="text-right font-bold">Rp {{ number_format($kembalianStruk, 0, ',', '.') }}</td>
         </tr>
     </table>
 

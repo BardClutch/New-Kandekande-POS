@@ -1,5 +1,5 @@
 <x-app-layout>
-    <div x-data="{ modalTambah: false }">
+    <div x-data="pelangganModal()">
         <x-page title="Pelanggan" sub="Segmentasi daya beli (baru, reguler, VIP) dan riwayat belanja pelanggan toko.">
             <x-slot name="actions">
                 <x-btn @click="modalTambah = true">Tambah pelanggan</x-btn>
@@ -56,6 +56,9 @@
                                     <td>
                                         <p class="font-semibold text-gray-900 dark:text-gray-100">{{ $cust->nama_pelanggan }}</p>
                                         @if($wa)<a href="{{ $wa }}" target="_blank" class="text-sm text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400">{{ $cust->no_hp }}</a>@else<span class="text-sm text-gray-400">-</span>@endif
+                                        @if(!empty($cust->catatan))
+                                            <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{{ $cust->catatan }}</p>
+                                        @endif
                                     </td>
                                     <td>
                                         @if($cust->tipe_pelanggan == 'VIP')
@@ -75,6 +78,11 @@
                                     <td class="r">
                                         <div class="inline-flex items-center gap-4">
                                             @if($wa)<a href="{{ $wa }}" target="_blank" class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline underline-offset-4">WhatsApp</a>@endif
+                                            <button type="button"
+                                                    @click="bukaEdit({{ $cust->id_pelanggan }})"
+                                                    class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline underline-offset-4">
+                                                Ubah
+                                            </button>
                                             <form action="{{ route('pelanggan.destroy', $cust->id_pelanggan) }}" method="POST" onsubmit="return confirm('Hapus profil pelanggan {{ addslashes($cust->nama_pelanggan) }}?')" class="inline">
                                                 @csrf
                                                 @method('DELETE')
@@ -104,5 +112,62 @@
                 </div>
             </form>
         </x-dialog>
+
+        <x-dialog show="modalEdit" title="Ubah data pelanggan">
+            <form :action="editAction" method="POST" class="space-y-5">
+                @csrf
+                @method('PUT')
+                <div class="fld">
+                    <label>Nama lengkap</label>
+                    <input type="text" name="nama_pelanggan" x-model="editForm.nama_pelanggan" required placeholder="Ibu Ani" class="inp">
+                </div>
+                <div class="fld">
+                    <label>Nomor WhatsApp atau HP</label>
+                    <input type="text" name="no_hp" x-model="editForm.no_hp" placeholder="08123456789" class="inp">
+                </div>
+                <div class="fld">
+                    <label>Catatan (opsional)</label>
+                    <textarea name="catatan" rows="3" x-model="editForm.catatan" class="inp" placeholder="Misal: alergi kacang"></textarea>
+                </div>
+                <div class="flex items-center justify-end gap-3 pt-2">
+                    <x-btn type="button" variant="secondary" @click="modalEdit = false">Batal</x-btn>
+                    <x-btn type="submit">Simpan perubahan</x-btn>
+                </div>
+            </form>
+        </x-dialog>
     </div>
+
+    <script>
+        function pelangganModal() {
+            const dataPelanggan = {
+                @foreach($pelanggans as $cust)
+                    '{{ $cust->id_pelanggan }}': {
+                        nama_pelanggan: @json($cust->nama_pelanggan),
+                        no_hp: @json($cust->no_hp ?? ''),
+                        catatan: @json($cust->catatan ?? ''),
+                        url: @json(route('pelanggan.update', $cust->id_pelanggan))
+                    },
+                @endforeach
+            };
+            return {
+                modalTambah: false,
+                modalEdit: false,
+                editAction: '',
+                editForm: {
+                    nama_pelanggan: '',
+                    no_hp: '',
+                    catatan: ''
+                },
+                bukaEdit(id) {
+                    const item = dataPelanggan[id];
+                    if (!item) return;
+                    this.editForm.nama_pelanggan = item.nama_pelanggan;
+                    this.editForm.no_hp = item.no_hp;
+                    this.editForm.catatan = item.catatan;
+                    this.editAction = item.url;
+                    this.modalEdit = true;
+                }
+            };
+        }
+    </script>
 </x-app-layout>

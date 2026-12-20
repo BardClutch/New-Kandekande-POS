@@ -53,7 +53,7 @@ class User extends Authenticatable
 
     public function isOwner(): bool
     {
-        return $this->role === 'Owner';
+        return in_array($this->role, ['Owner', 'owner'], true);
     }
 
     public function isKasir(): bool

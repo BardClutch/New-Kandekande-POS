@@ -31,7 +31,15 @@ class ProdukController extends Controller
             'jumlah_per_batch' => 'nullable|integer|min:1',
         ]);
         
-        $data = $request->all();
+        $data = $request->only([
+            'id_kategori',
+            'nama_produk',
+            'harga_dasar',
+            'stok_etalase',
+            'stok_minimum',
+            'tipe_produksi',
+            'jumlah_per_batch',
+        ]);
         $data['tipe_produksi'] = $request->input('tipe_produksi', 'Batch');
         $data['jumlah_per_batch'] = $data['tipe_produksi'] === 'Batch' 
             ? max(1, (int)$request->input('jumlah_per_batch', 1)) 
@@ -58,7 +66,15 @@ class ProdukController extends Controller
             'jumlah_per_batch' => 'nullable|integer|min:1',
         ]);
 
-        $data = $request->all();
+        $data = $request->only([
+            'id_kategori',
+            'nama_produk',
+            'harga_dasar',
+            'stok_etalase',
+            'stok_minimum',
+            'tipe_produksi',
+            'jumlah_per_batch',
+        ]);
         $data['tipe_produksi'] = $request->input('tipe_produksi', 'Batch');
         $data['jumlah_per_batch'] = $data['tipe_produksi'] === 'Batch' 
             ? max(1, (int)$request->input('jumlah_per_batch', 1)) 

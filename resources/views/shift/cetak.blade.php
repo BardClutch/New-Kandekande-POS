@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Struk Tutup Shift #{{ $shift->id_shift }}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <style>
         @page {
             margin: 0;
@@ -90,7 +91,7 @@
     </div>
 
     <div class="header text-center">
-        <h2>KANDE-KANDE POS</h2>
+        <h2>Kandakande</h2>
         <p>Jl. Skripsi Rehan No. 123</p>
         <p>Telp: 08123456789</p>
         <div class="double-divider"></div>
@@ -124,6 +125,9 @@
 
     <div class="divider"></div>
 
+    @php
+        $rincianBayar = $shift->rincianPembayaran();
+    @endphp
     <table style="font-size: 10px;">
         <tr>
             <td colspan="2" class="font-bold">RINGKASAN PENJUALAN:</td>
@@ -134,15 +138,23 @@
         </tr>
         <tr>
             <td>Penjualan Tunai</td>
-            <td class="text-right">Rp {{ number_format($shift->total_penjualan_tunai, 0, ',', '.') }}</td>
+            <td class="text-right">Rp {{ number_format($rincianBayar['tunai'], 0, ',', '.') }}</td>
         </tr>
         <tr>
             <td>Penjualan Non-Tunai</td>
-            <td class="text-right">Rp {{ number_format($shift->total_penjualan_nontunai, 0, ',', '.') }}</td>
+            <td class="text-right">Rp {{ number_format($rincianBayar['nontunai'], 0, ',', '.') }}</td>
+        </tr>
+        <tr>
+            <td style="padding-left: 8px; color: #333;">- Transfer</td>
+            <td class="text-right" style="color: #333;">Rp {{ number_format($rincianBayar['transfer'], 0, ',', '.') }}</td>
+        </tr>
+        <tr>
+            <td style="padding-left: 8px; color: #333;">- QRIS</td>
+            <td class="text-right" style="color: #333;">Rp {{ number_format($rincianBayar['qris'], 0, ',', '.') }}</td>
         </tr>
         <tr class="font-bold">
             <td>Total Omset Shift</td>
-            <td class="text-right">Rp {{ number_format($shift->total_penjualan_tunai + $shift->total_penjualan_nontunai, 0, ',', '.') }}</td>
+            <td class="text-right">Rp {{ number_format($rincianBayar['omset'], 0, ',', '.') }}</td>
         </tr>
     </table>
 

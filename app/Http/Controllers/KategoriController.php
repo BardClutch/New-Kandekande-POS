@@ -20,8 +20,8 @@ class KategoriController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate(['nama_kategori' => 'required|string|max:255']);
-        Kategori::create($request->all());
+        $validated = $request->validate(['nama_kategori' => 'required|string|max:255']);
+        Kategori::create($validated);
         return redirect()->route('kategori.index')->with('success', 'Kategori ditambahkan!');
     }
 
@@ -32,8 +32,8 @@ class KategoriController extends Controller
 
     public function update(Request $request, Kategori $kategori)
     {
-        $request->validate(['nama_kategori' => 'required|string|max:255']);
-        $kategori->update($request->all());
+        $validated = $request->validate(['nama_kategori' => 'required|string|max:255']);
+        $kategori->update($validated);
         return redirect()->route('kategori.index')->with('success', 'Kategori diperbarui!');
     }
 

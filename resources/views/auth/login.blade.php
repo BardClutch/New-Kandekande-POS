@@ -3,16 +3,6 @@
         <p class="status">{{ session('status') }}</p>
     @endif
 
-    {{-- Login cepat untuk debugging --}}
-    <div class="debug">
-        <span class="debug-title">Login cepat (debug):</span>
-        <button type="button" id="role-btn-owner" onclick="selectRoleAccount('owner@kandekande.com', 'password', 'owner')">Owner</button>
-        <button type="button" id="role-btn-kasir" onclick="selectRoleAccount('kasir@kandekande.com', 'password', 'kasir')">Kasir</button>
-        <button type="button" id="role-btn-dapur" onclick="selectRoleAccount('dapur@kandekande.com', 'password', 'dapur')">Dapur</button>
-        <button type="button" id="role-btn-stok" onclick="selectRoleAccount('gudang@kandekande.com', 'password', 'stok')">Admin Stok</button>
-    </div>
-    <p class="debug-info" id="role-info-text" hidden></p>
-
     <form method="POST" action="{{ route('login') }}">
         @csrf
 
@@ -46,25 +36,4 @@
     </form>
 
     <p class="alt">Akun kasir, dapur, dan gudang dibuat oleh Owner.</p>
-
-    <script>
-        function selectRoleAccount(email, password, roleKey) {
-            document.getElementById('email').value = email;
-            document.getElementById('password').value = password;
-
-            document.querySelectorAll('.debug button').forEach(function (b) { b.classList.remove('is-active'); });
-            var active = document.getElementById('role-btn-' + roleKey);
-            if (active) active.classList.add('is-active');
-
-            var labels = {
-                owner: 'Owner: akses penuh analitik dan kelola karyawan',
-                kasir: 'Kasir: langsung ke layar transaksi POS',
-                dapur: 'Dapur: langsung ke antrean pesanan dapur',
-                stok: 'Admin Stok: langsung ke inventaris bahan baku'
-            };
-            var info = document.getElementById('role-info-text');
-            info.textContent = labels[roleKey] || '';
-            info.hidden = false;
-        }
-    </script>
 </x-guest-layout>

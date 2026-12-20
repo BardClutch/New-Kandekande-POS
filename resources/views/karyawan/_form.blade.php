@@ -97,7 +97,7 @@
         'Kitchen': { title: 'Dapur', text: 'Memantau antrean pesanan dari kasir, melihat resep, dan mengubah status masak sampai pesanan siap disajikan.' },
         'Stock_Admin': { title: 'Admin gudang', text: 'Hanya mengelola data bahan baku dan mencatat restock. Katalog produk, resep, kasir, dapur, dan laporan keuangan ditutup.' },
         'Kustom': { title: 'Peran kustom', text: 'Owner menentukan sendiri modul yang boleh diakses lewat daftar centang di bawah.' },
-        'Owner': { title: 'Owner', text: 'Akses penuh: dashboard analitik, akun karyawan, produk, kasir, dapur, dan ekspor laporan.' }
+        'Owner': { title: 'Owner', text: 'Akses penuh ke semua modul: dashboard analitik, produk, resep, promo dan diskon, kasir, dapur, gudang, akun karyawan, dan ekspor laporan.' }
     };
     function updateRoleDescription() {
         const role = document.getElementById('role').value;

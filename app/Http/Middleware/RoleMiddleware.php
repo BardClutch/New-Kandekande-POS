@@ -74,6 +74,7 @@ class RoleMiddleware
 
         // Mapping alias peran bawaan (Kasir <-> Cashier, Dapur <-> Kitchen)
         $roleAliases = [
+            'Owner' => ['Owner', 'owner'],
             'Kasir' => ['Kasir', 'Cashier'],
             'Cashier' => ['Kasir', 'Cashier'],
             'Dapur' => ['Dapur', 'Kitchen'],

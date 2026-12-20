@@ -1,0 +1,74 @@
+name: Deploy Kandakande POS ke cPanel Rumahweb
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy via FTPS
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ambil kode terbaru dari GitHub
+        uses: actions/checkout@v4
+
+      - name: Siapkan PHP 8.2 dan Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install dependensi PHP (mode produksi)
+        run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
+
+      - name: Siapkan Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Build aset CSS & JS (Vite)
+        run: |
+          npm ci
+          npm run build
+
+      - name: Hapus cache lokal sebelum upload
+        run: |
+          rm -rf bootstrap/cache/*.php
+
+      - name: Sinkronkan file ke cPanel Rumahweb
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          security: loose
+          server-dir: ${{ secrets.FTP_SERVER_DIR != '' && secrets.FTP_SERVER_DIR || './public_html/' }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            node_modules/**
+            .env
+            .env.*
+            **/.htaccess
+            cgi-bin/**
+            storage/logs/**
+            storage/framework/sessions/**
+            storage/framework/views/**
+            storage/framework/cache/**
+            storage/app/opname_catatan.json
+            bootstrap/cache/*.php
+            tests/**
+            docs/**
+            *.zip
+            *.sql

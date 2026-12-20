@@ -20,20 +20,24 @@
                             </div>
 
                             <div class="mt-3">
-                                <p class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Bahan</p>
+                                <p class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Bahan yang digunakan</p>
                                 @if($prod->reseps->isNotEmpty())
                                     <ul class="divide-y divide-gray-200 dark:divide-gray-700 text-sm">
                                         @foreach($prod->reseps as $r)
-                                            <li class="flex items-center justify-between py-1.5">
-                                                <span class="text-gray-700 dark:text-gray-200">{{ $r->bahanBaku->nama_bahan ?? '-' }}</span>
-                                                <span class="tabular-nums text-gray-500">{{ $r->takaran }} {{ $r->bahanBaku->satuan ?? '' }}</span>
+                                            <li class="flex items-center justify-between gap-2 py-1.5">
+                                                <span class="text-gray-700 dark:text-gray-200 truncate">{{ $r->bahanBaku->nama_bahan ?? '-' }}</span>
+                                                <span class="tabular-nums text-gray-500 dark:text-gray-400 flex-shrink-0">{{ $r->takaran }} {{ $r->bahanBaku->satuan ?? '' }}</span>
                                             </li>
                                         @endforeach
                                     </ul>
                                 @else
                                     <p class="text-sm text-gray-400">Belum ada komposisi bahan baku.</p>
                                 @endif
-                                <x-btn variant="link" class="mt-2 text-sm" :href="route('resep.create', ['id_produk' => $prod->id_produk])">Tambah bahan</x-btn>
+                                <div class="mt-2.5 flex items-center gap-3">
+                                    <x-btn variant="link" class="text-sm" :href="route('resep.create', ['id_produk' => $prod->id_produk])">
+                                        {{ $prod->reseps->isNotEmpty() ? 'Edit resep' : '+ Tambah bahan' }}
+                                    </x-btn>
+                                </div>
                             </div>
                         </div>
 
@@ -54,45 +58,6 @@
                 @empty
                     <p class="text-gray-400">Belum ada produk terdaftar.</p>
                 @endforelse
-            </div>
-        </x-panel>
-
-        <x-panel flush title="Komposisi resep" sub="Takaran bahan per 1 batch resep atau per 1 unit kue kustom.">
-            <div class="overflow-x-auto border-t border-gray-200 dark:border-gray-700">
-                <table class="tbl">
-                    <thead>
-                        <tr>
-                            <th>Produk</th>
-                            <th>Bahan baku</th>
-                            <th class="r">Takaran</th>
-                            <th class="r">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($reseps as $item)
-                            <tr>
-                                <td>
-                                    <p class="font-semibold text-gray-900 dark:text-gray-100">{{ $item->produk->nama_produk ?? '-' }}</p>
-                                    <p class="text-xs text-gray-500">#{{ $item->id_resep }} · {{ ($item->produk->tipe_produksi ?? '') === 'Kustom' ? 'Pesanan kustom' : 'Batch ' . ($item->produk->jumlah_per_batch ?? 1) . ' pcs' }}</p>
-                                </td>
-                                <td class="text-gray-700 dark:text-gray-200">{{ $item->bahanBaku->nama_bahan ?? '-' }}</td>
-                                <td class="r num font-semibold">{{ $item->takaran }} <span class="font-normal text-gray-400">{{ $item->bahanBaku->satuan ?? '' }}</span></td>
-                                <td class="r">
-                                    <div class="inline-flex items-center gap-4">
-                                        <x-btn variant="link" :href="route('resep.edit', $item->id_resep)">Ubah</x-btn>
-                                        <form action="{{ route('resep.destroy', $item->id_resep) }}" method="POST" class="inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-sm font-semibold text-red-600 dark:text-red-400 hover:underline underline-offset-4" onclick="return confirm('Hapus komposisi resep ini?')">Hapus</button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="4" class="py-14 text-center text-gray-400">Buku resep masih kosong. Tambahkan resep pertama.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
             </div>
         </x-panel>
     </x-page>

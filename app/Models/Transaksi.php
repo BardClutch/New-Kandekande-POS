@@ -19,6 +19,8 @@ class Transaksi extends Model
         'jenis_pesanan',
         'metode_pembayaran',
         'total_belanja',
+        'uang_diterima',
+        'kembalian',
         'tanggal_waktu',
     ];
 

@@ -68,6 +68,23 @@ class PelangganController extends Controller
         return redirect()->route('pelanggan.index')->with('success', 'Data pelanggan berhasil ditambahkan!');
     }
 
+    public function update(Request $request, Pelanggan $pelanggan)
+    {
+        $request->validate([
+            'nama_pelanggan' => 'required|string|max:100',
+            'no_hp' => 'nullable|string|max:20',
+            'catatan' => 'nullable|string|max:255',
+        ]);
+
+        $pelanggan->update([
+            'nama_pelanggan' => $request->nama_pelanggan,
+            'no_hp' => $request->no_hp,
+            'catatan' => $request->catatan,
+        ]);
+
+        return redirect()->route('pelanggan.index')->with('success', 'Data pelanggan berhasil diperbarui!');
+    }
+
     public function destroy(Pelanggan $pelanggan)
     {
         $pelanggan->delete();

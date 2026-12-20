@@ -58,6 +58,13 @@ class ShiftKasir extends Model
      */
     public function hitungUlangKas(): void
     {
+        if ($this->waktu_buka) {
+            Transaksi::where('id_user', $this->id_user)
+                ->whereNull('id_shift')
+                ->whereDate('tanggal_waktu', $this->waktu_buka->toDateString())
+                ->update(['id_shift' => $this->id_shift]);
+        }
+
         $tunai = $this->transaksis()
             ->where(function($q) {
                 $q->where('metode_pembayaran', 'like', '%cash%')
@@ -81,6 +88,43 @@ class ShiftKasir extends Model
             'total_transaksi' => $totalTrx,
             'kas_akhir_sistem' => $kasSistem,
         ]);
+    }
+
+    /**
+     * Rincian nominal penjualan per metode bayar (Tunai, serta Non-tunai: Transfer & QRIS)
+     */
+    public function rincianPembayaran(): array
+    {
+        $daftarTransaksi = $this->relationLoaded('transaksis')
+            ? $this->transaksis
+            : $this->transaksis()->get(['id_transaksi', 'id_shift', 'metode_pembayaran', 'total_belanja']);
+
+        $tunai = 0.0;
+        $transfer = 0.0;
+        $qris = 0.0;
+
+        foreach ($daftarTransaksi as $trx) {
+            $metode = strtolower((string) $trx->metode_pembayaran);
+            $nominal = (float) $trx->total_belanja;
+
+            if (str_contains($metode, 'tunai') || str_contains($metode, 'cash')) {
+                $tunai += $nominal;
+            } elseif (str_contains($metode, 'qris')) {
+                $qris += $nominal;
+            } else {
+                $transfer += $nominal;
+            }
+        }
+
+        $nonTunai = $transfer + $qris;
+
+        return [
+            'tunai' => round($tunai),
+            'nontunai' => round($nonTunai),
+            'transfer' => round($transfer),
+            'qris' => round($qris),
+            'omset' => round($tunai + $nonTunai),
+        ];
     }
 
     /**

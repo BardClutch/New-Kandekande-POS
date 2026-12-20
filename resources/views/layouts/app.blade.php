@@ -5,7 +5,8 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'Laravel') }}</title>
+        <title>{{ config('app.name', 'Kandakande') }}</title>
+        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
@@ -404,7 +405,7 @@
                 </header>
 
                 <!-- Page Content Area -->
-                <main class="flex-1 overflow-y-auto custom-scrollbar relative z-0">
+                <main class="flex-1 overflow-y-auto custom-scrollbar">
                     {{ $slot }}
                 </main>
             </div>

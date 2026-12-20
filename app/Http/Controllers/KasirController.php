@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Produk;
+use App\Models\ProduksiDapur;
+use App\Models\DiskonPromo;
 use App\Models\Transaksi;
 use App\Models\DetailTransaksi;
 use App\Models\Pelanggan;
@@ -14,25 +16,43 @@ class KasirController extends Controller
 {
     public function index()
     {
-        // Tampilkan produk yang stok etalasenya lebih dari 0, beserta diskon promo yang sedang aktif
+        // Tampilkan seluruh produk (produk kustom & stok tersedia di depan, produk batch habis di paling belakang)
         $today = now()->format('Y-m-d');
-        $produks = Produk::where('stok_etalase', '>', 0)
-            ->with(['kategori', 'diskonPromos' => function($q) use ($today) {
-                $q->where('tgl_mulai', '<=', $today)->where('tgl_akhir', '>=', $today);
+        $produks = Produk::with(['kategori', 'reseps.bahanBaku', 'diskonPromos' => function ($q) use ($today) {
+                $q->aktifHariIni($today)
+                    ->orderByDesc('persentase');
             }])
+            ->orderByRaw("CASE WHEN tipe_produksi = 'Kustom' OR COALESCE(stok_etalase, 0) > 0 THEN 0 ELSE 1 END ASC")
+            ->orderBy('nama_produk', 'asc')
             ->get();
             
         $pelanggans = Pelanggan::orderBy('nama_pelanggan')->get(['id_pelanggan', 'nama_pelanggan', 'no_hp', 'tipe_pelanggan']);
+        $activePromos = DiskonPromo::with('produk')
+            ->aktifHariIni($today)
+            ->where(function ($q) {
+                $q->whereNull('id_produk')
+                  ->orWhereHas('produk');
+            })
+            ->orderByRaw('id_produk IS NULL DESC')
+            ->orderByDesc('persentase')
+            ->get();
         $activeShift = Auth::user() ? Auth::user()->activeShift() : null;
+        if ($activeShift) {
+            $activeShift->hitungUlangKas();
+            $activeShift->load('transaksis');
+        }
+        $strukSukses = session('cetak_id')
+            ? Transaksi::with(['details.produk', 'user', 'pelanggan'])->find(session('cetak_id'))
+            : null;
 
-        return view('kasir.index', compact('produks', 'pelanggans', 'activeShift'));
+        return view('kasir.index', compact('produks', 'pelanggans', 'activePromos', 'activeShift', 'strukSukses'));
     }
 
     public function store(Request $request)
     {
         $request->validate([
             'jenis_pesanan' => 'required|in:Offline,Whatsapp',
-            'metode_pembayaran' => 'required|string|max:20',
+            'metode_pembayaran' => 'required|in:Tunai,Transfer,QRIS',
             'id_produk' => 'required|array',
             'id_produk.*' => 'exists:produks,id_produk',
             'qty_beli' => 'required|array',
@@ -40,6 +60,9 @@ class KasirController extends Controller
             'nama_pelanggan' => 'nullable|string|max:100',
             'no_hp_pelanggan' => 'nullable|string|max:20',
             'catatan_pesanan' => 'nullable|string|max:255',
+            'uang_diterima' => 'nullable|numeric|min:0',
+            'id_promo' => 'nullable|array',
+            'id_promo.*' => 'integer|exists:diskon_promos,id_promo',
         ]);
 
         try {
@@ -90,49 +113,100 @@ class KasirController extends Controller
 
             $produks_id = $request->id_produk;
             $qtys = $request->qty_beli;
-            
-            $total_belanja_calculated = 0;
+
             $today = now()->format('Y-m-d');
+            $selectedPromoIds = array_values(array_unique(array_map('intval', $request->input('id_promo', []))));
+            $globalPromo = null;
+            $validPromosByProduct = collect();
+
+            if (!empty($selectedPromoIds)) {
+                $validPromos = DiskonPromo::aktifHariIni($today)
+                    ->whereIn('id_promo', $selectedPromoIds)
+                    ->orderByDesc('persentase')
+                    ->get();
+
+                foreach ($validPromos as $vp) {
+                    if ($vp->isSemuaProduk()) {
+                        if (!$globalPromo) {
+                            $globalPromo = $vp;
+                        }
+                    } else {
+                        if (!$validPromosByProduct->has($vp->id_produk)) {
+                            $validPromosByProduct->put($vp->id_produk, $vp);
+                        }
+                    }
+                }
+            }
+
+            $total_belanja_calculated = 0;
+            $hasKustomOrder = false;
 
             for ($i = 0; $i < count($produks_id); $i++) {
-                $produk = Produk::with(['diskonPromos' => function($q) use ($today) {
-                    $q->where('tgl_mulai', '<=', $today)->where('tgl_akhir', '>=', $today);
-                }])->find($produks_id[$i]);
+                $qty = (int) $qtys[$i];
+                $produk = Produk::find($produks_id[$i]);
 
                 if (!$produk) throw new \Exception("Produk tidak ditemukan.");
-                
-                // Cek stok
-                if ($produk->stok_etalase < $qtys[$i]) {
-                    throw new \Exception("Stok produk {$produk->nama_produk} tidak mencukupi!");
+
+                if ($produk->isKustom()) {
+                    $hasKustomOrder = true;
+                } else {
+                    // Cek stok etalase untuk produk reguler (Batch)
+                    if ($produk->stok_etalase < $qty) {
+                        throw new \Exception("Stok produk {$produk->nama_produk} tidak mencukupi!");
+                    }
                 }
-                
-                $harga_satuan = $produk->harga_dasar;
-                $activePromo = $produk->diskonPromos->first();
-                $potongan = 0;
-                
-                if ($activePromo) {
-                    $potongan = $harga_satuan * ($activePromo->persentase / 100);
-                }
-                
-                $subtotal = ($harga_satuan - $potongan) * $qtys[$i];
-                $total_belanja_calculated += $subtotal;
-                
+
+                $hargaSatuan = (float) $produk->harga_dasar;
+                $chosenPromo = $validPromosByProduct->get($produk->id_produk) ?? $globalPromo;
+                $potonganSatuan = $chosenPromo
+                    ? round($hargaSatuan * ((float) $chosenPromo->persentase / 100))
+                    : 0;
+                $potonganSatuan = min($hargaSatuan, max(0, $potonganSatuan));
+
+                $subtotalAkhir = max(0, ($hargaSatuan - $potonganSatuan) * $qty);
+                $total_belanja_calculated += $subtotalAkhir;
+
                 DetailTransaksi::create([
                     'id_transaksi' => $transaksi->id_transaksi,
                     'id_produk' => $produks_id[$i],
-                    'qty_beli' => $qtys[$i],
-                    'harga_satuan' => $harga_satuan,
-                    'potongan_diskon' => $potongan,
-                    'subtotal' => $subtotal,
+                    'qty_beli' => $qty,
+                    'harga_satuan' => $hargaSatuan,
+                    'potongan_diskon' => $potonganSatuan,
+                    'subtotal' => $subtotalAkhir,
                 ]);
 
-                // Kurangi stok etalase
-                $produk->stok_etalase -= $qtys[$i];
-                $produk->save();
+                // Kurangi stok etalase hanya untuk produk reguler (Batch)
+                if (!$produk->isKustom()) {
+                    $produk->stok_etalase -= $qty;
+                    $produk->save();
+                }
             }
 
-            // Update total belanja yang sebenarnya
-            $transaksi->update(['total_belanja' => $total_belanja_calculated]);
+            $total_belanja_calculated = round($total_belanja_calculated);
+            $isTunai = strcasecmp((string) $request->metode_pembayaran, 'Tunai') === 0;
+
+            if ($isTunai) {
+                if (!$request->filled('uang_diterima')) {
+                    throw new \Exception('Masukkan nominal uang diterima terlebih dahulu sebelum memproses pembayaran.');
+                }
+                $uangDiterima = round((float) $request->input('uang_diterima', 0));
+                if ($uangDiterima < $total_belanja_calculated) {
+                    $kurang = number_format($total_belanja_calculated - $uangDiterima, 0, ',', '.');
+                    throw new \Exception("Uang diterima belum cukup (kurang Rp {$kurang}). Pembayaran tidak dapat diproses.");
+                }
+                $kembalian = max(0, round($uangDiterima - $total_belanja_calculated));
+            } else {
+                $uangDiterima = $total_belanja_calculated;
+                $kembalian = 0;
+            }
+
+            // Hanya orderan yang mengandung produk Kustom yang diteruskan ke Dapur
+            $transaksi->update([
+                'total_belanja' => $total_belanja_calculated,
+                'uang_diterima' => $uangDiterima,
+                'kembalian' => $kembalian,
+                'status_pesanan' => $hasKustomOrder ? 'Menunggu Dapur' : 'Selesai',
+            ]);
 
             // Perbarui akumulasi daya beli pelanggan
             if ($pelanggan) {
@@ -146,12 +220,88 @@ class KasirController extends Controller
 
             DB::commit();
 
+            $ringkasanBayar = 'Total Rp ' . number_format($total_belanja_calculated, 0, ',', '.')
+                . ' · Uang diterima Rp ' . number_format($uangDiterima, 0, ',', '.')
+                . ' · Kembalian Rp ' . number_format($kembalian, 0, ',', '.');
+
             return redirect()->route('kasir.index')
                 ->with('success', 'Transaksi berhasil disimpan!')
+                ->with('success_sub', $ringkasanBayar)
                 ->with('cetak_id', $transaksi->id_transaksi);
         } catch (\Exception $e) {
             DB::rollBack();
             return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+        }
+    }
+
+    public function tambahStokEtalase(Request $request)
+    {
+        $request->validate([
+            'id_produk' => 'required|exists:produks,id_produk',
+            'jumlah_batch' => 'required|integer|min:1',
+            'catatan_produksi' => 'nullable|string|max:200',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $produk = Produk::with('reseps.bahanBaku')->findOrFail($request->id_produk);
+
+            if ($produk->isKustom()) {
+                throw new \Exception("Produk '{$produk->nama_produk}' dibuat sesuai pesanan kustom dan tidak menggunakan stok etalase.");
+            }
+
+            if ($produk->reseps->isEmpty()) {
+                throw new \Exception("Produk '{$produk->nama_produk}' belum memiliki komposisi resep bahan baku. Minta Owner mengatur resep terlebih dahulu.");
+            }
+
+            $jumlahBatch = max(1, (int) $request->input('jumlah_batch', 1));
+            $yieldPerBatch = max(1, (int) ($produk->jumlah_per_batch ?? 1));
+            $jumlahMatang = $jumlahBatch * $yieldPerBatch;
+
+            foreach ($produk->reseps as $resep) {
+                if (!$resep->bahanBaku) {
+                    throw new \Exception("Data bahan baku pada resep '{$produk->nama_produk}' tidak ditemukan.");
+                }
+                $kebutuhan = $resep->takaran * $jumlahBatch;
+                if ($resep->bahanBaku->jumlah_stok < $kebutuhan) {
+                    throw new \Exception("Stok {$resep->bahanBaku->nama_bahan} tidak cukup! Butuh {$kebutuhan} {$resep->bahanBaku->satuan}, sisa di gudang {$resep->bahanBaku->jumlah_stok} {$resep->bahanBaku->satuan}.");
+                }
+            }
+
+            foreach ($produk->reseps as $resep) {
+                $bahan = $resep->bahanBaku;
+                $bahan->jumlah_stok -= ($resep->takaran * $jumlahBatch);
+                $bahan->save();
+            }
+
+            $catatanInput = trim((string) $request->input('catatan_produksi', ''));
+            $catatanProduksi = $catatanInput !== ''
+                ? 'Kasir: ' . $catatanInput
+                : 'Diinput dari kasir';
+
+            ProduksiDapur::create([
+                'id_user' => Auth::id() ?? 1,
+                'id_produk' => $produk->id_produk,
+                'jumlah_batch' => $jumlahBatch,
+                'jumlah_matang' => $jumlahMatang,
+                'catatan_produksi' => $catatanProduksi,
+                'tanggal_produksi' => now()->toDateString(),
+                'stok_sisa_batch' => $jumlahMatang,
+                'status_produksi' => 'Selesai',
+            ]);
+
+            $produk->stok_etalase = (int) ($produk->stok_etalase ?? 0) + $jumlahMatang;
+            $produk->save();
+
+            DB::commit();
+
+            return redirect()->route('kasir.index')
+                ->with('success', "Stok etalase {$produk->nama_produk} ditambah +{$jumlahMatang} pcs ({$jumlahBatch} batch).")
+                ->with('success_sub', 'Bahan baku otomatis terpotong sesuai resep dan tercatat di riwayat dapur.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return redirect()->route('kasir.index')->with('error', 'Gagal menambah stok etalase: ' . $e->getMessage());
         }
     }
 

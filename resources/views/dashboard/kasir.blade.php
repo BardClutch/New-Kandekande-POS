@@ -1,16 +1,35 @@
 <!-- DASHBOARD KASIR -->
-@php \Carbon\Carbon::setLocale('id'); @endphp
+@php
+    \Carbon\Carbon::setLocale('id');
+    $activeShift = $activeShift ?? Auth::user()?->activeShift();
+@endphp
 <div class="space-y-10">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
         <div class="min-w-0">
             <p class="text-sm text-gray-500 dark:text-gray-400">{{ \Carbon\Carbon::now()->translatedFormat('l, j F Y') }}</p>
             <h1 class="mt-1 font-display text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.05] text-gray-900 dark:text-gray-50 break-words">Halo, {{ Auth::user()->name }}</h1>
-            <p class="mt-2 text-gray-500 dark:text-gray-400 max-w-xl">Pantau transaksi shift Anda, cetak ulang struk, dan cek stok etalase.</p>
+            @if($activeShift)
+                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400 max-w-xl">
+                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1.5 align-middle"></span>
+                    <span class="font-semibold text-gray-900 dark:text-gray-100">Shift #{{ $activeShift->id_shift }} aktif</span>
+                    <span class="mx-1.5 text-gray-300 dark:text-gray-600">·</span>
+                    laci Rp {{ number_format($activeShift->kas_akhir_sistem, 0, ',', '.') }}
+                </p>
+            @else
+                <p class="mt-2 text-gray-500 dark:text-gray-400 max-w-xl">Pantau transaksi shift Anda, cetak ulang struk, dan cek stok etalase.</p>
+            @endif
         </div>
-        <a href="{{ route('kasir.index') }}" class="inline-flex items-center gap-2 self-start sm:self-auto flex-shrink-0 rounded-full bg-gray-900 dark:bg-gray-100 text-gray-50 dark:text-gray-900 h-[2.625rem] px-6 text-sm font-semibold hover:bg-indigo-600 dark:hover:bg-indigo-400 dark:hover:text-gray-900 transition-colors">
-            Buka layar kasir
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg>
-        </a>
+        @if($activeShift)
+            <a href="{{ route('kasir.index') }}" class="inline-flex items-center gap-2 self-start sm:self-auto flex-shrink-0 rounded-full bg-gray-900 dark:bg-gray-100 text-gray-50 dark:text-gray-900 h-[2.625rem] px-6 text-sm font-semibold hover:bg-indigo-600 dark:hover:bg-indigo-400 dark:hover:text-gray-900 transition-colors">
+                Buka layar kasir
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg>
+            </a>
+        @else
+            <a href="{{ route('kasir.index', ['buka_shift' => 1]) }}" class="inline-flex items-center gap-2 self-start sm:self-auto flex-shrink-0 rounded-full bg-gray-900 dark:bg-gray-100 text-gray-50 dark:text-gray-900 h-[2.625rem] px-6 text-sm font-semibold hover:bg-indigo-600 dark:hover:bg-indigo-400 dark:hover:text-gray-900 transition-colors">
+                Buka shift
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg>
+            </a>
+        @endif
     </div>
 
     <dl class="grid grid-cols-2 lg:grid-cols-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-800 divide-x divide-y lg:divide-y-0 divide-gray-200 dark:divide-gray-700 overflow-hidden">
@@ -78,8 +97,13 @@
         </section>
 
         <section class="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-800 p-5 sm:p-6">
-            <h2 class="font-display text-xl font-extrabold text-gray-900 dark:text-gray-50">Etalase menipis</h2>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Cek sebelum menawarkan ke pembeli</p>
+            <div class="flex items-baseline justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="font-display text-xl font-extrabold text-gray-900 dark:text-gray-50">Etalase menipis</h2>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Cek sebelum menawarkan ke pembeli</p>
+                </div>
+                <a href="{{ route('kasir.index', ['isi_stok' => $produkMenipis->first()?->id_produk ?: 'open']) }}" class="flex-shrink-0 text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline underline-offset-4">Isi stok</a>
+            </div>
             <ul class="divide-y divide-gray-200 dark:divide-gray-700">
                 @forelse($produkMenipis as $p)
                 <li class="flex items-center justify-between gap-3 py-3">
@@ -87,9 +111,12 @@
                         <p class="font-semibold text-gray-900 dark:text-gray-100">{{ $p->nama_produk }}</p>
                         <p class="text-sm text-gray-500 dark:text-gray-400">Minimum {{ $p->stok_minimum }} pcs</p>
                     </div>
-                    <span class="flex-shrink-0 text-sm font-semibold tabular-nums {{ $p->stok_etalase <= 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400' }}">
-                        {{ $p->stok_etalase <= 0 ? 'Habis' : 'Sisa ' . $p->stok_etalase }}
-                    </span>
+                    <div class="flex items-center gap-3 flex-shrink-0">
+                        <span class="text-sm font-semibold tabular-nums {{ $p->stok_etalase <= 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400' }}">
+                            {{ $p->stok_etalase <= 0 ? 'Habis' : 'Sisa ' . $p->stok_etalase }}
+                        </span>
+                        <a href="{{ route('kasir.index', ['isi_stok' => $p->id_produk]) }}" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline underline-offset-4">+ Stok</a>
+                    </div>
                 </li>
                 @empty
                 <li class="py-8 text-center text-sm text-gray-400">Semua roti tersedia cukup di etalase.</li>

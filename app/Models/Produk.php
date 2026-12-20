@@ -34,6 +34,9 @@ class Produk extends Model
 
     public function isStokMenipis(): bool
     {
+        if ($this->isKustom()) {
+            return false;
+        }
         return $this->stok_etalase <= ($this->stok_minimum ?? 5);
     }
 
@@ -60,7 +63,7 @@ class Produk extends Model
 
     public function getMarginLabaAttribute(): float
     {
-        return max(0, $this->harga_dasar - $this->hpp);
+        return round($this->harga_dasar - $this->hpp, 2);
     }
 
     public function getPersentaseMarginAttribute(): float

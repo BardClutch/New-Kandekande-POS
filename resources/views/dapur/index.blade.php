@@ -1,16 +1,16 @@
 <x-app-layout>
-    <x-page title="Dapur" sub="Antrean pesanan dari kasir dan pencatatan produksi batch.">
+    <x-page title="Dapur" sub="Input produk matang ke etalase dan pantau informasi pesanan kustom dari kasir.">
         <div class="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6 items-start">
 
-            <!-- Catat produksi -->
-            <x-panel title="Catat produksi baru" sub="Sistem per batch dan pesanan kustom" class="lg:sticky lg:top-6">
+            <!-- Input produk matang -->
+            <x-panel title="Input produk matang" sub="Langsung menambah stok etalase dan memotong bahan" class="lg:sticky lg:top-6">
                 <form action="{{ route('dapur.store') }}" method="POST" id="form_produksi" class="mt-4 space-y-5">
                     @csrf
 
                     <div class="fld">
                         <label for="select_produk">Produk</label>
                         <select name="id_produk" id="select_produk" required class="inp">
-                            <option value="">Pilih produk roti atau kue</option>
+                            <option value="">Pilih produk yang sudah matang</option>
                             @foreach($produks as $p)
                                 <option value="{{ $p->id_produk }}"
                                         data-tipe="{{ $p->tipe_produksi ?? 'Batch' }}"
@@ -25,7 +25,7 @@
                     <!-- Mode batch -->
                     <div id="panel_batch" class="space-y-4">
                         <div class="fld">
-                            <label for="input_jumlah_batch">Jumlah batch yang dimasak</label>
+                            <label for="input_jumlah_batch">Jumlah batch yang sudah matang</label>
                             <div class="relative">
                                 <input type="number" name="jumlah_batch" id="input_jumlah_batch" min="1" value="1" class="inp !pr-16" placeholder="1">
                                 <span class="absolute inset-y-0 right-3 flex items-center text-sm text-gray-400 pointer-events-none">batch</span>
@@ -35,10 +35,10 @@
                         <dl class="rounded-lg border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700 text-sm">
                             <div class="flex items-center justify-between px-4 py-2.5">
                                 <dt class="text-gray-500 dark:text-gray-400">Hasil 1 batch</dt>
-                                <dd class="font-semibold tabular-nums" id="badge_yield_per_batch">1 pcs</dd>
+                                <dd class="font-semibold tabular-nums text-gray-900 dark:text-gray-100" id="badge_yield_per_batch">1 pcs</dd>
                             </div>
                             <div class="flex items-center justify-between px-4 py-2.5">
-                                <dt class="font-semibold">Target total matang</dt>
+                                <dt class="font-semibold text-gray-900 dark:text-gray-100">Total masuk etalase</dt>
                                 <dd class="font-display text-lg font-extrabold tabular-nums text-indigo-600 dark:text-indigo-400" id="badge_target_matang">1 pcs</dd>
                             </div>
                         </dl>
@@ -47,66 +47,61 @@
                     <!-- Mode kustom -->
                     <div id="panel_kustom" class="space-y-4 hidden">
                         <p class="text-sm text-gray-600 dark:text-gray-300 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3">
-                            <span class="font-semibold text-gray-900 dark:text-gray-100">Pesanan kustom.</span> Dihitung per unit pesanan pelanggan, bukan batch massal.
+                            <span class="font-semibold text-gray-900 dark:text-gray-100">Pemakaian bahan kustom.</span> Mencatat kue pesanan khusus yang telah selesai dibuat.
                         </p>
                         <div class="fld">
-                            <label for="input_jumlah_kustom">Target jumlah pesanan (unit)</label>
+                            <label for="input_jumlah_kustom">Jumlah pesanan selesai (unit)</label>
                             <input type="number" name="jumlah_matang" id="input_jumlah_kustom" min="1" value="1" class="inp" placeholder="1">
                         </div>
                         <div class="fld">
-                            <label for="input_catatan_kustom">Catatan atau spesifikasi <span class="font-normal text-gray-400">(opsional)</span></label>
-                            <input type="text" name="catatan_produksi" id="input_catatan_kustom" maxlength="255" class="inp" placeholder="Kue ultah 20 cm, tulisan 'Happy Birthday Sarah'">
+                            <label for="input_catatan_kustom">Catatan pesanan <span class="font-normal text-gray-400">(opsional)</span></label>
+                            <input type="text" name="catatan_produksi" id="input_catatan_kustom" maxlength="255" class="inp" placeholder="Misal: pesanan #12 kue ultah 20 cm">
                         </div>
                     </div>
 
                     <!-- Kebutuhan bahan -->
                     <div id="panel_kebutuhan_bahan" class="hidden">
                         <div class="flex items-baseline justify-between mb-1.5">
-                            <p class="text-sm font-semibold text-gray-700 dark:text-gray-200">Estimasi bahan terpakai</p>
-                            <span id="label_kebutuhan_mode" class="text-xs text-gray-500"></span>
+                            <p class="text-sm font-semibold text-gray-700 dark:text-gray-200">Bahan baku terpakai</p>
+                            <span id="label_kebutuhan_mode" class="text-xs text-gray-500 dark:text-gray-400"></span>
                         </div>
                         <div id="list_kebutuhan_bahan" class="max-h-44 overflow-y-auto custom-scrollbar rounded-lg border border-gray-200 dark:border-gray-700 px-3 text-sm divide-y divide-gray-200 dark:divide-gray-700"></div>
                     </div>
 
                     <p class="flex items-center justify-between text-sm text-gray-500 dark:text-gray-400">
-                        <span>Tanggal produksi</span>
+                        <span>Tanggal input</span>
                         <span class="font-semibold text-gray-900 dark:text-gray-100 tabular-nums">{{ date('d/m/Y') }} (hari ini)</span>
                     </p>
 
-                    <x-btn type="submit" id="btn_submit_produksi" class="w-full !py-3">Mulai produksi</x-btn>
+                    <x-btn type="submit" id="btn_submit_produksi" class="w-full !py-3">Simpan produk matang</x-btn>
                 </form>
             </x-panel>
 
-            <!-- Antrean dan produksi -->
-            <div class="space-y-5 min-w-0 order-first lg:order-none" x-data="{ activeTabDapur: 'pesanan_masuk' }">
+            <!-- Kolom kanan: informasi orderan kustom dari kasir & catatan matang terbaru -->
+            <div class="space-y-6 min-w-0 order-first lg:order-none">
 
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800">
-                    <div class="flex items-center gap-0 sm:gap-1 w-full sm:w-auto" role="tablist">
-                        <button type="button" role="tab" @click="activeTabDapur = 'pesanan_masuk'"
-                                :class="activeTabDapur === 'pesanan_masuk' ? 'border-indigo-600 text-gray-900 dark:text-gray-50' : 'border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-gray-100'"
-                                class="flex-1 sm:flex-none whitespace-nowrap px-2 sm:px-4 py-3 -mb-px text-sm font-semibold border-b-2 transition-colors">
-                            Pesanan kasir masuk <span id="badge_count_pesanan" class="ml-1 text-gray-400 tabular-nums">{{ count($pesananMasuk) }}</span>
-                        </button>
-                        <button type="button" role="tab" @click="activeTabDapur = 'produksi_batch'"
-                                :class="activeTabDapur === 'produksi_batch' ? 'border-indigo-600 text-gray-900 dark:text-gray-50' : 'border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-gray-100'"
-                                class="flex-1 sm:flex-none whitespace-nowrap px-2 sm:px-4 py-3 -mb-px text-sm font-semibold border-b-2 transition-colors">
-                            Antrean produksi <span class="ml-1 text-gray-400 tabular-nums">{{ $produksis->count() }}</span>
-                        </button>
+                <!-- Bagian 1: Informasi orderan kustom dari kasir -->
+                <div class="space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-gray-200 dark:border-gray-800">
+                        <div class="flex items-baseline gap-2.5">
+                            <h2 class="font-display text-xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Pesanan kustom dari kasir</h2>
+                            <span id="badge_count_pesanan" class="px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums bg-gray-200/80 dark:bg-gray-800 text-gray-700 dark:text-gray-200">{{ count($pesananMasuk) }}</span>
+                        </div>
+
+                        <div class="flex items-center gap-3 text-sm">
+                            <span class="inline-flex items-center gap-1.5 text-gray-500 dark:text-gray-400"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Sinkron tiap 4 detik</span>
+                            <button type="button" id="btn_toggle_audio" onclick="toggleKitchenAudio()" class="font-semibold text-gray-700 dark:text-gray-200 hover:text-indigo-600 dark:hover:text-indigo-400">
+                                <span id="audio_text">Bel dapur: aktif</span>
+                            </button>
+                            <button type="button" onclick="testKitchenSound()" class="font-semibold text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400" title="Uji suara bel">Uji bel</button>
+                        </div>
                     </div>
 
-                    <div class="flex items-center gap-3 pb-2 text-sm">
-                        <span class="inline-flex items-center gap-1.5 text-gray-500 dark:text-gray-400"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Sinkron tiap 4 detik</span>
-                        <button type="button" id="btn_toggle_audio" onclick="toggleKitchenAudio()" class="font-semibold text-gray-700 dark:text-gray-200 hover:text-indigo-600 dark:hover:text-indigo-400">
-                            <span id="audio_text">Bel dapur: aktif</span>
-                        </button>
-                        <button type="button" onclick="testKitchenSound()" class="font-semibold text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400" title="Uji suara bel">Uji bel</button>
-                    </div>
-                </div>
-
-                <!-- Tab 1: pesanan masuk -->
-                <div x-show="activeTabDapur === 'pesanan_masuk'">
                     <div id="container_pesanan_masuk" class="grid grid-cols-1 2xl:grid-cols-2 gap-4">
                         @forelse($pesananMasuk as $trx)
+                            @php
+                                $hpPelanggan = $trx->no_hp_pelanggan ?: ($trx->pelanggan->no_hp ?? null);
+                            @endphp
                             <div class="order-card rounded-xl border {{ $trx->status_pesanan == 'Menunggu Dapur' ? 'border-amber-400 dark:border-amber-600' : 'border-gray-200 dark:border-gray-700' }} bg-white dark:bg-gray-800 p-5 transition-all"
                                  id="order-card-{{ $trx->id_transaksi }}" data-id="{{ $trx->id_transaksi }}">
 
@@ -118,107 +113,139 @@
                                         </p>
                                         <p class="text-sm text-gray-500 dark:text-gray-400 tabular-nums">{{ $trx->tanggal_waktu->format('H:i') }} · {{ $trx->tanggal_waktu->diffForHumans() }}</p>
                                     </div>
-                                    <span class="order-status-badge text-sm font-semibold {{ $trx->status_pesanan == 'Menunggu Dapur' ? 'text-amber-600 dark:text-amber-400' : 'text-gray-600 dark:text-gray-300' }}">{{ $trx->status_pesanan }}</span>
+                                    <span class="order-status-badge text-sm font-semibold {{ $trx->status_pesanan == 'Menunggu Dapur' ? 'text-amber-600 dark:text-amber-400' : 'text-indigo-600 dark:text-indigo-400' }}">{{ $trx->status_pesanan }}</span>
                                 </div>
 
-                                <p class="font-semibold text-gray-900 dark:text-gray-100">
-                                    {{ $trx->nama_pelanggan ?: 'Pelanggan umum' }}
-                                    @if($trx->pelanggan && $trx->pelanggan->tipe_pelanggan == 'VIP')<span class="ml-1 text-xs font-bold text-indigo-600 dark:text-indigo-400">VIP</span>@endif
-                                </p>
+                                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                    <p class="font-semibold text-gray-900 dark:text-gray-100">
+                                        {{ $trx->nama_pelanggan ?: ($trx->pelanggan->nama_pelanggan ?? 'Pelanggan umum') }}
+                                        @if($trx->pelanggan && $trx->pelanggan->tipe_pelanggan == 'VIP')
+                                            <span class="ml-1 text-xs font-bold text-indigo-600 dark:text-indigo-400">VIP</span>
+                                        @endif
+                                    </p>
+                                    @if($hpPelanggan)
+                                        <span class="text-xs font-medium tabular-nums text-gray-500 dark:text-gray-400">WA: {{ $hpPelanggan }}</span>
+                                    @endif
+                                </div>
+
                                 @if($trx->catatan_pesanan)
-                                    <p class="mt-1 text-sm text-amber-700 dark:text-amber-400">Catatan: "{{ $trx->catatan_pesanan }}"</p>
+                                    <div class="mt-2.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5">
+                                        <p class="text-xs font-semibold text-amber-800 dark:text-amber-300">Detail / permintaan kustom:</p>
+                                        <p class="text-sm font-medium text-amber-950 dark:text-amber-100 mt-0.5">{{ $trx->catatan_pesanan }}</p>
+                                    </div>
+                                @else
+                                    <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">Tanpa catatan tambahan dari kasir.</p>
                                 @endif
 
                                 <ul class="my-4 divide-y divide-gray-200 dark:divide-gray-700 text-sm">
                                     @foreach($trx->detailTransaksis as $d)
-                                        <li class="flex items-center justify-between py-2">
-                                            <span><span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $d->qty_beli }}×</span> <span class="text-gray-800 dark:text-gray-200">{{ $d->produk->nama_produk ?? 'Produk' }}</span></span>
-                                            <span class="text-xs text-gray-400">{{ $d->produk->tipe_produksi ?? 'Batch' }}</span>
+                                        @php $itemIsKustom = ($d->produk->tipe_produksi ?? 'Batch') === 'Kustom'; @endphp
+                                        <li class="flex items-center justify-between py-2 gap-2">
+                                            <span class="min-w-0">
+                                                <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $d->qty_beli }}×</span>
+                                                <span class="{{ $itemIsKustom ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-600 dark:text-gray-400' }}">{{ $d->produk->nama_produk ?? 'Produk' }}</span>
+                                            </span>
+                                            @if($itemIsKustom)
+                                                <span class="flex-shrink-0 px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300">Pesanan kustom</span>
+                                            @else
+                                                <span class="flex-shrink-0 text-xs text-gray-400 dark:text-gray-500">Dari etalase</span>
+                                            @endif
                                         </li>
                                     @endforeach
                                 </ul>
 
-                                <div class="flex items-center gap-2 pt-4 border-t border-gray-200 dark:border-gray-700">
+                                <div class="flex items-center gap-2 pt-3.5 border-t border-gray-200 dark:border-gray-700">
                                     @if($trx->status_pesanan == 'Menunggu Dapur')
                                         <button type="button" onclick="updateKitchenOrderStatus({{ $trx->id_transaksi }}, 'Sedang Disiapkan')"
-                                                class="w-full rounded-full bg-gray-900 dark:bg-gray-100 text-gray-50 dark:text-gray-900 hover:bg-indigo-600 dark:hover:bg-indigo-400 font-semibold py-2.5 text-sm transition-colors">Mulai siapkan</button>
+                                                class="w-full rounded-full bg-gray-900 dark:bg-gray-100 text-gray-50 dark:text-gray-900 hover:bg-indigo-600 dark:hover:bg-indigo-400 font-semibold py-2.5 text-sm transition-colors">Mulai kerjakan</button>
                                     @elseif($trx->status_pesanan == 'Sedang Disiapkan')
                                         <button type="button" onclick="updateKitchenOrderStatus({{ $trx->id_transaksi }}, 'Siap Disajikan')"
-                                                class="w-full rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 text-sm transition-colors">Pesanan siap</button>
+                                                class="w-full rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 text-sm transition-colors">Pesanan kustom siap</button>
                                     @endif
                                 </div>
                             </div>
                         @empty
-                            <div class="col-span-full py-16 text-center rounded-xl border border-dashed border-gray-300 dark:border-gray-700" id="empty_pesanan_masuk_msg">
-                                <h4 class="font-display text-lg font-extrabold text-gray-800 dark:text-gray-100">Dapur sedang santai</h4>
-                                <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-sm mx-auto">Belum ada antrean. Pesanan baru dari kasir akan muncul di sini disertai bunyi bel.</p>
+                            <div class="col-span-full py-14 text-center rounded-xl border border-dashed border-gray-300 dark:border-gray-700" id="empty_pesanan_masuk_msg">
+                                <h3 class="font-display text-lg font-extrabold text-gray-800 dark:text-gray-100">Belum ada pesanan kustom dari kasir</h3>
+                                <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-md mx-auto">Pembelian roti reguler langsung diambil dari etalase. Jika ada orderan kue kustom di kasir, informasinya otomatis muncul di sini disertai bunyi bel.</p>
                             </div>
                         @endforelse
                     </div>
                 </div>
 
-                <!-- Tab 2: produksi batch -->
-                <div x-show="activeTabDapur === 'produksi_batch'" x-cloak>
-                    <x-panel flush title="Aktivitas dapur" :sub="'Status produksi roti batch dan pesanan kustom · ' . $produksis->count() . ' antrean'">
-                        <ul class="mt-4 divide-y divide-gray-200 dark:divide-gray-700 border-t border-gray-200 dark:border-gray-700">
-                            @forelse($produksis as $item)
-                                <li class="px-5 sm:px-6 py-4">
-                                    <div class="flex items-start justify-between gap-4">
-                                        <div class="min-w-0">
-                                            <p class="font-semibold text-gray-900 dark:text-gray-100">{{ $item->produk->nama_produk ?? '-' }}</p>
-                                            <p class="text-sm text-gray-500 dark:text-gray-400">
-                                                #{{ $item->id_produksi }} · {{ $item->tanggal_produksi ? $item->tanggal_produksi->format('d/m/Y') : '-' }}
-                                                @if(($item->produk->tipe_produksi ?? '') === 'Kustom' || $item->catatan_produksi)
-                                                    · Pesanan kustom @if($item->catatan_produksi) · "{{ $item->catatan_produksi }}"@endif
-                                                @else
-                                                    · Standar batch
-                                                @endif
-                                            </p>
-                                        </div>
-                                        <div class="text-right flex-shrink-0">
-                                            <p class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
-                                                @if(($item->produk->tipe_produksi ?? '') === 'Kustom') {{ $item->jumlah_matang }} unit @else {{ $item->jumlah_matang }} pcs @endif
-                                            </p>
-                                            @if(($item->produk->tipe_produksi ?? '') !== 'Kustom')
-                                                <p class="text-sm text-gray-500 dark:text-gray-400">{{ $item->jumlah_batch ?? 1 }} batch</p>
+                <!-- Bagian 2: Riwayat produk matang terbaru (tanpa antrean produksi) -->
+                <x-panel flush title="Catatan produk matang terbaru" sub="Riwayat produk matang yang sudah diinput oleh dapur maupun kasir">
+                    <ul class="mt-4 divide-y divide-gray-200 dark:divide-gray-700 border-t border-gray-200 dark:border-gray-700">
+                        @forelse($produksis as $item)
+                            @php
+                                $prodIsKustom = ($item->produk->tipe_produksi ?? '') === 'Kustom';
+                                $pencatat = $item->user->name ?? 'Staf';
+                                $catatanTeks = trim((string) ($item->catatan_produksi ?? ''));
+                                $dariKasir = ($item->user && $item->user->isKasir())
+                                    || str_starts_with($catatanTeks, 'Kasir:')
+                                    || $catatanTeks === 'Diinput dari kasir';
+                                $catatanBersih = $catatanTeks === 'Diinput dari kasir'
+                                    ? ''
+                                    : trim((string) preg_replace('/^Kasir:\s*/', '', $catatanTeks));
+                            @endphp
+                            <li class="px-5 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <p class="font-semibold text-gray-900 dark:text-gray-100">{{ $item->produk->nama_produk ?? '-' }}</p>
+                                        @if($dariKasir)
+                                            <span class="px-2 py-0.5 rounded text-xs font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">Diinput kasir</span>
+                                        @endif
+                                    </div>
+                                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                                        #{{ $item->id_produksi }} · {{ $item->tanggal_produksi ? $item->tanggal_produksi->format('d/m/Y') : '-' }} · oleh {{ $pencatat }}
+                                        @if($prodIsKustom)
+                                            · Pesanan kustom
+                                            @if($catatanBersih !== '')
+                                                · "{{ $catatanBersih }}"
                                             @endif
-                                        </div>
-                                    </div>
+                                        @else
+                                            · {{ $item->jumlah_batch ?? 1 }} batch · Masuk etalase
+                                            @if($catatanBersih !== '')
+                                                · "{{ $catatanBersih }}"
+                                            @endif
+                                        @endif
+                                    </p>
+                                </div>
 
-                                    <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-                                        <span class="text-sm font-semibold {{ $item->status_produksi == 'Persiapan' ? 'text-amber-600 dark:text-amber-400' : ($item->status_produksi == 'Dipanggang' ? 'text-indigo-600 dark:text-indigo-400' : 'text-emerald-600 dark:text-emerald-400') }}">{{ $item->status_produksi }}</span>
-                                        <div class="flex items-center gap-4">
-                                            <form action="{{ route('dapur.updateStatus', $item->id_produksi) }}" method="POST">
-                                                @csrf
-                                                @method('PATCH')
-                                                <select name="status_produksi" onchange="this.form.submit()" aria-label="Ubah status produksi" class="inp !w-auto !text-sm {{ $item->status_produksi == 'Selesai' ? 'opacity-60 cursor-not-allowed' : '' }}" {{ $item->status_produksi == 'Selesai' ? 'disabled' : '' }}>
-                                                    <option value="Persiapan" {{ $item->status_produksi == 'Persiapan' ? 'selected' : '' }}>Persiapan</option>
-                                                    <option value="Dipanggang" {{ $item->status_produksi == 'Dipanggang' ? 'selected' : '' }}>Dipanggang</option>
-                                                    <option value="Selesai" {{ $item->status_produksi == 'Selesai' ? 'selected' : '' }}>Selesai</option>
-                                                </select>
-                                            </form>
-                                            <form action="{{ route('dapur.destroy', $item->id_produksi) }}" method="POST" onsubmit="return confirm('Yakin ingin membatalkan produksi ini? Stok bahan baku akan dikembalikan.');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="text-sm font-semibold text-red-600 dark:text-red-400 hover:underline underline-offset-4" title="Batalkan produksi dan kembalikan stok bahan baku">Batal</button>
-                                            </form>
-                                        </div>
+                                <div class="flex items-center gap-5 flex-shrink-0">
+                                    <div class="text-right">
+                                        <p class="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                                            @if($prodIsKustom) +{{ $item->jumlah_matang }} unit @else +{{ $item->jumlah_matang }} pcs @endif
+                                        </p>
+                                        <p class="text-xs text-gray-500 dark:text-gray-400">Matang</p>
                                     </div>
-                                </li>
-                            @empty
-                                <li class="py-14 text-center text-gray-400">Belum ada aktivitas produksi dapur.</li>
-                            @endforelse
-                        </ul>
-                    </x-panel>
-                </div>
+                                    <form action="{{ route('dapur.destroy', $item->id_produksi) }}" method="POST" onsubmit="return confirm('Yakin ingin membatalkan catatan ini? Stok bahan baku (dan stok etalase) akan dikembalikan.');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="text-sm font-semibold text-red-600 dark:text-red-400 hover:underline underline-offset-4" title="Batalkan input dan kembalikan stok bahan baku">Batal</button>
+                                    </form>
+                                </div>
+                            </li>
+                        @empty
+                            <li class="py-12 text-center text-sm text-gray-400">Belum ada produk matang yang dicatat.</li>
+                        @endforelse
+                    </ul>
+                </x-panel>
+
             </div>
         </div>
     </x-page>
 
-    <!-- Wadah notifikasi pesanan baru -->
+    <!-- Wadah notifikasi pesanan kustom baru -->
     <div id="kitchen-toast-container" class="fixed top-20 right-6 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none"></div>
 
     <script>
+        function escapeHtmlDapur(str) {
+            const div = document.createElement('div');
+            div.textContent = str ?? '';
+            return div.innerHTML;
+        }
+
         // Bel dapur: dua nada sintetis lewat Web Audio API
         let kitchenAudioEnabled = localStorage.getItem('kitchen_audio_enabled') !== 'false';
 
@@ -271,7 +298,7 @@
             }
         }
 
-        // Notifikasi pesanan baru
+        // Notifikasi pesanan kustom baru
         function showKitchenToast(order) {
             const container = document.getElementById('kitchen-toast-container');
             if (!container) return;
@@ -281,16 +308,21 @@
 
             let itemSummary = '';
             if (order.detail_transaksis && order.detail_transaksis.length > 0) {
-                itemSummary = order.detail_transaksis.map(d => `${d.qty_beli}x ${d.produk ? d.produk.nama_produk : 'Item'}`).join(', ');
+                const customItems = order.detail_transaksis.filter(d => d.produk && d.produk.tipe_produksi === 'Kustom');
+                const targetList = customItems.length > 0 ? customItems : order.detail_transaksis;
+                itemSummary = targetList.map(d => `${d.qty_beli}× ${d.produk ? d.produk.nama_produk : 'Item'}`).join(', ');
             }
+
+            const custName = order.nama_pelanggan || (order.pelanggan ? order.pelanggan.nama_pelanggan : 'Pelanggan umum');
 
             toast.innerHTML = `
                 <div class="flex-1 min-w-0">
-                    <p class="font-display font-extrabold text-gray-900 dark:text-gray-100">Pesanan baru #${order.id_transaksi}</p>
-                    <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 truncate">${order.nama_pelanggan || 'Pelanggan umum'}</p>
-                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2">${itemSummary || 'Detail item pesanan'}</p>
+                    <p class="font-display font-extrabold text-gray-900 dark:text-gray-100">Pesanan kustom baru #${order.id_transaksi}</p>
+                    <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 truncate">${escapeHtmlDapur(custName)}</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2">${escapeHtmlDapur(itemSummary || 'Detail pesanan kustom')}</p>
+                    ${order.catatan_pesanan ? `<p class="text-xs font-medium text-amber-700 dark:text-amber-300 mt-1 line-clamp-2">"${escapeHtmlDapur(order.catatan_pesanan)}"</p>` : ''}
                 </div>
-                <button type="button" class="text-gray-400 hover:text-gray-600 text-sm font-bold" onclick="this.parentElement.remove()" aria-label="Tutup">✕</button>
+                <button type="button" class="text-gray-400 hover:text-gray-600 text-sm font-bold" onclick="this.parentElement.remove()" aria-label="Tutup">×</button>
             `;
 
             container.appendChild(toast);
@@ -299,12 +331,12 @@
             setTimeout(() => {
                 toast.classList.add('opacity-0', 'translate-x-full');
                 setTimeout(() => toast.remove(), 400);
-            }, 6500);
+            }, 7000);
         }
 
         const BTN_SIAP = 'w-full rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 text-sm transition-colors';
 
-        // Ubah status pesanan lewat AJAX
+        // Ubah status pesanan kustom lewat AJAX
         async function updateKitchenOrderStatus(orderId, newStatus) {
             try {
                 const res = await fetch(`{{ url('/dapur/pesanan') }}/${orderId}/status`, {
@@ -327,13 +359,13 @@
                             const badge = card.querySelector('.order-status-badge');
                             if (badge) {
                                 badge.textContent = newStatus;
-                                badge.className = 'order-status-badge text-sm font-semibold text-gray-600 dark:text-gray-300';
+                                badge.className = 'order-status-badge text-sm font-semibold text-indigo-600 dark:text-indigo-400';
                             }
                             card.classList.remove('border-amber-400', 'dark:border-amber-600');
                             card.classList.add('border-gray-200', 'dark:border-gray-700');
                             const actions = card.querySelector('.border-t button');
                             if (actions) {
-                                actions.outerHTML = `<button type="button" onclick="updateKitchenOrderStatus(${orderId}, 'Siap Disajikan')" class="${BTN_SIAP}">Pesanan siap</button>`;
+                                actions.outerHTML = `<button type="button" onclick="updateKitchenOrderStatus(${orderId}, 'Siap Disajikan')" class="${BTN_SIAP}">Pesanan kustom siap</button>`;
                             }
                         }
                     }
@@ -344,9 +376,9 @@
         }
 
         const EMPTY_HTML = `
-            <div class="col-span-full py-16 text-center rounded-xl border border-dashed border-gray-300 dark:border-gray-700" id="empty_pesanan_masuk_msg">
-                <h4 class="font-display text-lg font-extrabold text-gray-800 dark:text-gray-100">Dapur sedang santai</h4>
-                <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-sm mx-auto">Belum ada antrean. Pesanan baru dari kasir akan muncul di sini disertai bunyi bel.</p>
+            <div class="col-span-full py-14 text-center rounded-xl border border-dashed border-gray-300 dark:border-gray-700" id="empty_pesanan_masuk_msg">
+                <h3 class="font-display text-lg font-extrabold text-gray-800 dark:text-gray-100">Belum ada pesanan kustom dari kasir</h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-md mx-auto">Pembelian roti reguler langsung diambil dari etalase. Jika ada orderan kue kustom di kasir, informasinya otomatis muncul di sini disertai bunyi bel.</p>
             </div>`;
 
         function updateOrderCountBadge() {
@@ -360,7 +392,7 @@
             }
         }
 
-        // Polling pesanan baru tiap 4 detik
+        // Polling pesanan kustom baru tiap 4 detik
         let lastKnownOrderId = {{ $latestTransaksiId ?? 0 }};
 
         async function pollKitchenOrders() {
@@ -401,30 +433,49 @@
             let itemsHtml = '';
             if (order.detail_transaksis) {
                 order.detail_transaksis.forEach(d => {
+                    const isKustom = d.produk && d.produk.tipe_produksi === 'Kustom';
+                    const prodName = escapeHtmlDapur(d.produk ? d.produk.nama_produk : 'Produk');
                     itemsHtml += `
-                        <li class="flex items-center justify-between py-2">
-                            <span><span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">${d.qty_beli}×</span> <span class="text-gray-800 dark:text-gray-200">${d.produk ? d.produk.nama_produk : 'Produk'}</span></span>
-                            <span class="text-xs text-gray-400">${d.produk ? d.produk.tipe_produksi : 'Batch'}</span>
+                        <li class="flex items-center justify-between py-2 gap-2">
+                            <span class="min-w-0">
+                                <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">${d.qty_beli}×</span>
+                                <span class="${isKustom ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-600 dark:text-gray-400'}">${prodName}</span>
+                            </span>
+                            ${isKustom
+                                ? '<span class="flex-shrink-0 px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300">Pesanan kustom</span>'
+                                : '<span class="flex-shrink-0 text-xs text-gray-400 dark:text-gray-500">Dari etalase</span>'}
                         </li>`;
                 });
             }
+
+            const custName = escapeHtmlDapur(order.nama_pelanggan || (order.pelanggan ? order.pelanggan.nama_pelanggan : 'Pelanggan umum'));
+            const custPhone = order.no_hp_pelanggan || (order.pelanggan ? order.pelanggan.no_hp : '');
+            const noteHtml = order.catatan_pesanan
+                ? `<div class="mt-2.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5">
+                       <p class="text-xs font-semibold text-amber-800 dark:text-amber-300">Detail / permintaan kustom:</p>
+                       <p class="text-sm font-medium text-amber-950 dark:text-amber-100 mt-0.5">${escapeHtmlDapur(order.catatan_pesanan)}</p>
+                   </div>`
+                : `<p class="mt-2 text-xs text-gray-400 dark:text-gray-500">Tanpa catatan tambahan dari kasir.</p>`;
 
             card.innerHTML = `
                 <div class="flex items-start justify-between gap-3 pb-3 mb-3 border-b border-gray-200 dark:border-gray-700">
                     <div>
                         <p class="flex items-baseline gap-2">
                             <span class="font-display text-xl font-extrabold text-gray-900 dark:text-gray-50">#${order.id_transaksi}</span>
-                            <span class="text-sm text-gray-500 dark:text-gray-400">${order.jenis_pesanan}</span>
+                            <span class="text-sm text-gray-500 dark:text-gray-400">${escapeHtmlDapur(order.jenis_pesanan)}</span>
                         </p>
                         <p class="text-sm text-gray-500 dark:text-gray-400">Baru saja masuk</p>
                     </div>
                     <span class="order-status-badge text-sm font-semibold text-amber-600 dark:text-amber-400">Menunggu Dapur</span>
                 </div>
-                <p class="font-semibold text-gray-900 dark:text-gray-100">${order.nama_pelanggan || 'Pelanggan umum'}</p>
-                ${order.catatan_pesanan ? `<p class="mt-1 text-sm text-amber-700 dark:text-amber-400">Catatan: "${order.catatan_pesanan}"</p>` : ''}
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <p class="font-semibold text-gray-900 dark:text-gray-100">${custName}</p>
+                    ${custPhone ? `<span class="text-xs font-medium tabular-nums text-gray-500 dark:text-gray-400">WA: ${escapeHtmlDapur(custPhone)}</span>` : ''}
+                </div>
+                ${noteHtml}
                 <ul class="my-4 divide-y divide-gray-200 dark:divide-gray-700 text-sm">${itemsHtml}</ul>
-                <div class="flex items-center gap-2 pt-4 border-t border-gray-200 dark:border-gray-700">
-                    <button type="button" onclick="updateKitchenOrderStatus(${order.id_transaksi}, 'Sedang Disiapkan')" class="w-full rounded-full bg-gray-900 dark:bg-gray-100 text-gray-50 dark:text-gray-900 hover:bg-indigo-600 dark:hover:bg-indigo-400 font-semibold py-2.5 text-sm transition-colors">Mulai siapkan</button>
+                <div class="flex items-center gap-2 pt-3.5 border-t border-gray-200 dark:border-gray-700">
+                    <button type="button" onclick="updateKitchenOrderStatus(${order.id_transaksi}, 'Sedang Disiapkan')" class="w-full rounded-full bg-gray-900 dark:bg-gray-100 text-gray-50 dark:text-gray-900 hover:bg-indigo-600 dark:hover:bg-indigo-400 font-semibold py-2.5 text-sm transition-colors">Mulai kerjakan</button>
                 </div>
             `;
 
@@ -434,7 +485,7 @@
         setInterval(pollKitchenOrders, 4000);
         updateAudioButtonUI();
 
-        // Kalkulator reaktif produksi
+        // Kalkulator reaktif produk matang
         document.addEventListener('DOMContentLoaded', function () {
             const selectProduk = document.getElementById('select_produk');
             const panelBatch = document.getElementById('panel_batch');
@@ -506,10 +557,10 @@
                         itemDiv.innerHTML = `
                             <div class="flex items-center gap-2">
                                 <span class="w-1.5 h-1.5 rounded-full ${cukup ? 'bg-emerald-500' : 'bg-red-500'}"></span>
-                                <span class="text-gray-700 dark:text-gray-300">${bahan ? bahan.nama_bahan : 'Bahan'}</span>
+                                <span class="text-gray-700 dark:text-gray-300">${bahan ? escapeHtmlDapur(bahan.nama_bahan) : 'Bahan'}</span>
                             </div>
                             <div class="text-right">
-                                <span class="font-semibold tabular-nums ${cukup ? 'text-gray-800 dark:text-gray-200' : 'text-red-600 dark:text-red-400'}">${butuhFormatted} ${bahan ? bahan.satuan : ''}</span>
+                                <span class="font-semibold tabular-nums ${cukup ? 'text-gray-800 dark:text-gray-200' : 'text-red-600 dark:text-red-400'}">${butuhFormatted} ${bahan ? escapeHtmlDapur(bahan.satuan) : ''}</span>
                                 <span class="text-xs text-gray-400 ml-1">(ada ${stokAda})</span>
                             </div>
                         `;
@@ -517,7 +568,7 @@
                     });
                 } else {
                     panelBahan.classList.remove('hidden');
-                    listBahan.innerHTML = `<p class="text-sm text-amber-600 dark:text-amber-400 py-2">Produk ini belum punya komposisi resep. Atur di Buku Resep.</p>`;
+                    listBahan.innerHTML = `<p class="text-sm text-amber-600 dark:text-amber-400 py-2">Produk ini belum punya komposisi resep. Atur di menu Resep.</p>`;
                 }
             }
 

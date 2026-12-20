@@ -13,19 +13,29 @@ class DapurController extends Controller
 {
     public function index()
     {
-        $produks = Produk::with(['reseps.bahanBaku'])->get();
+        $produks = Produk::with(['reseps.bahanBaku'])
+            ->orderByRaw("CASE WHEN tipe_produksi = 'Kustom' THEN 1 ELSE 0 END ASC")
+            ->orderBy('nama_produk')
+            ->get();
+
         $produksis = ProduksiDapur::with(['produk', 'user'])
             ->orderBy('tanggal_produksi', 'desc')
             ->orderBy('id_produksi', 'desc')
+            ->take(25)
             ->get();
-            
-        // Pesanan kasir yang perlu disiapkan oleh dapur
+
+        // Hanya orderan kustom dari kasir yang perlu informasi dan pengerjaan dapur
         $pesananMasuk = Transaksi::with(['detailTransaksis.produk', 'user', 'pelanggan'])
             ->whereIn('status_pesanan', ['Menunggu Dapur', 'Sedang Disiapkan'])
+            ->whereHas('detailTransaksis.produk', function ($q) {
+                $q->where('tipe_produksi', 'Kustom');
+            })
             ->orderBy('id_transaksi', 'desc')
             ->get();
 
-        $latestTransaksiId = Transaksi::max('id_transaksi') ?? 0;
+        $latestTransaksiId = Transaksi::whereHas('detailTransaksis.produk', function ($q) {
+                $q->where('tipe_produksi', 'Kustom');
+            })->max('id_transaksi') ?? 0;
 
         return view('dapur.index', compact('produksis', 'produks', 'pesananMasuk', 'latestTransaksiId'));
     }
@@ -74,6 +84,7 @@ class DapurController extends Controller
                 $bahan->save();
             }
 
+            // Saat cook menginput produk, berarti produk sudah matang (langsung berstatus Selesai)
             ProduksiDapur::create([
                 'id_user' => Auth::id() ?? 1,
                 'id_produk' => $request->id_produk,
@@ -82,14 +93,19 @@ class DapurController extends Controller
                 'catatan_produksi' => $produk->isKustom() ? $request->catatan_produksi : null,
                 'tanggal_produksi' => $request->tanggal_produksi ?? now()->toDateString(),
                 'stok_sisa_batch' => $jumlahMatang,
-                'status_produksi' => 'Persiapan',
+                'status_produksi' => 'Selesai',
             ]);
+
+            if (!$produk->isKustom()) {
+                $produk->stok_etalase += $jumlahMatang;
+                $produk->save();
+            }
 
             DB::commit();
 
             $successMsg = $produk->isKustom()
-                ? "Pesanan kustom ({$jumlahMatang} unit) berhasil dicatat dan stok bahan baku telah dikurangi!"
-                : "Produksi ({$jumlahBatch} batch = {$jumlahMatang} pcs) berhasil dicatat dan stok bahan baku telah dikurangi!";
+                ? "Produksi pesanan kustom ({$jumlahMatang} unit {$produk->nama_produk}) berhasil dicatat dan stok bahan baku telah dikurangi."
+                : "Produk matang ({$jumlahBatch} batch = {$jumlahMatang} pcs {$produk->nama_produk}) langsung ditambahkan ke stok etalase.";
 
             return redirect()->route('dapur.index')->with('success', $successMsg);
         } catch (\Exception $e) {
@@ -145,10 +161,10 @@ class DapurController extends Controller
 
             $produk = Produk::with('reseps.bahanBaku')->findOrFail($dapur->id_produk);
 
-            // Jika status Selesai, kita harus kembalikan stok etalase
-            if ($dapur->status_produksi === 'Selesai') {
+            // Jika status Selesai pada produk reguler (Batch), kembalikan stok etalase
+            if ($dapur->status_produksi === 'Selesai' && !$produk->isKustom()) {
                 if ($produk->stok_etalase < $dapur->jumlah_matang) {
-                    throw new \Exception("Tidak dapat membatalkan produksi karena sebagian produk jadi telah terjual!");
+                    throw new \Exception("Tidak dapat membatalkan catatan produksi karena sebagian produk matang telah terjual!");
                 }
                 $produk->stok_etalase -= $dapur->jumlah_matang;
                 $produk->save();
@@ -177,23 +193,32 @@ class DapurController extends Controller
     }
 
     /**
-     * Endpoint API Polling untuk cek notifikasi pesanan baru secara real-time
+     * Endpoint API Polling untuk cek notifikasi orderan kustom baru secara real-time
      */
     public function cekPesananBaru(Request $request)
     {
-        $lastId = (int)$request->input('last_id', 0);
-        
+        $lastId = (int) $request->input('last_id', 0);
+
         $newOrders = Transaksi::with(['detailTransaksis.produk', 'pelanggan'])
             ->where('id_transaksi', '>', $lastId)
+            ->whereIn('status_pesanan', ['Menunggu Dapur', 'Sedang Disiapkan'])
+            ->whereHas('detailTransaksis.produk', function ($q) {
+                $q->where('tipe_produksi', 'Kustom');
+            })
             ->orderBy('id_transaksi', 'asc')
             ->get();
 
         $activeOrders = Transaksi::with(['detailTransaksis.produk', 'pelanggan'])
             ->whereIn('status_pesanan', ['Menunggu Dapur', 'Sedang Disiapkan'])
+            ->whereHas('detailTransaksis.produk', function ($q) {
+                $q->where('tipe_produksi', 'Kustom');
+            })
             ->orderBy('id_transaksi', 'desc')
             ->get();
 
-        $latestId = Transaksi::max('id_transaksi') ?? 0;
+        $latestId = Transaksi::whereHas('detailTransaksis.produk', function ($q) {
+                $q->where('tipe_produksi', 'Kustom');
+            })->max('id_transaksi') ?? $lastId;
 
         return response()->json([
             'latest_id' => $latestId,

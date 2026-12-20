@@ -44,8 +44,16 @@ class DashboardController extends Controller
             }
 
             $bahanMenipis = BahanBaku::whereColumn('jumlah_stok', '<=', 'stok_minimum')->get();
-            $produkMenipis = Produk::whereColumn('stok_etalase', '<=', 'stok_minimum')->get();
-            $pesananDapurAktif = Transaksi::whereIn('status_pesanan', ['Menunggu Dapur', 'Sedang Disiapkan'])->count();
+            $produkMenipis = Produk::where(function ($q) {
+                    $q->whereNull('tipe_produksi')->orWhere('tipe_produksi', '!=', 'Kustom');
+                })
+                ->whereColumn('stok_etalase', '<=', 'stok_minimum')
+                ->get();
+            $pesananDapurAktif = Transaksi::whereIn('status_pesanan', ['Menunggu Dapur', 'Sedang Disiapkan'])
+                ->whereHas('detailTransaksis.produk', function ($q) {
+                    $q->where('tipe_produksi', 'Kustom');
+                })
+                ->count();
             $totalPelanggan = Pelanggan::count();
 
             return view('dashboard', [
@@ -87,11 +95,19 @@ class DashboardController extends Controller
                 ->take(5)
                 ->get();
 
-            $produkMenipis = Produk::whereColumn('stok_etalase', '<=', 'stok_minimum')->get();
-            $totalProdukReady = Produk::where('stok_etalase', '>', 0)->count();
+            $produkMenipis = Produk::where(function ($q) {
+                    $q->whereNull('tipe_produksi')->orWhere('tipe_produksi', '!=', 'Kustom');
+                })
+                ->whereColumn('stok_etalase', '<=', 'stok_minimum')
+                ->get();
+            $totalProdukReady = Produk::where(function ($q) {
+                    $q->where('tipe_produksi', 'Kustom')->orWhere('stok_etalase', '>', 0);
+                })->count();
+            $activeShift = $user->activeShift();
 
             return view('dashboard', [
                 'roleView' => 'kasir',
+                'activeShift' => $activeShift,
                 'transaksiKasirHariIni' => $transaksiKasirHariIni,
                 'totalItemTerjual' => $totalItemTerjual,
                 'rataRataBelanja' => $rataRataBelanja,
@@ -102,29 +118,41 @@ class DashboardController extends Controller
             ]);
         }
 
-        // 3. DASHBOARD KHUSUS DAPUR (Kitchen Display & Antrean Produksi)
+        // 3. DASHBOARD KHUSUS DAPUR (Orderan Kustom & Input Produk Matang)
         if ($user->isDapur()) {
+            $kustomFilter = function ($q) {
+                $q->where('tipe_produksi', 'Kustom');
+            };
+
             $antreanMenunggu = Transaksi::whereDate('tanggal_waktu', $today)
                 ->where('status_pesanan', 'Menunggu Dapur')
+                ->whereHas('detailTransaksis.produk', $kustomFilter)
                 ->count();
 
             $sedangDimasak = Transaksi::whereDate('tanggal_waktu', $today)
                 ->where('status_pesanan', 'Sedang Disiapkan')
+                ->whereHas('detailTransaksis.produk', $kustomFilter)
                 ->count();
 
             $siapSelesaiHariIni = Transaksi::whereDate('tanggal_waktu', $today)
                 ->whereIn('status_pesanan', ['Siap Disajikan', 'Selesai'])
+                ->whereHas('detailTransaksis.produk', $kustomFilter)
                 ->count();
 
             $totalBatchProduksiHariIni = ProduksiDapur::whereDate('tanggal_produksi', $today)->count();
 
-            $pesananAktif = Transaksi::with(['details.produk'])
+            $pesananAktif = Transaksi::with(['details.produk', 'pelanggan'])
                 ->whereIn('status_pesanan', ['Menunggu Dapur', 'Sedang Disiapkan'])
+                ->whereHas('detailTransaksis.produk', $kustomFilter)
                 ->latest('tanggal_waktu')
                 ->take(6)
                 ->get();
 
-            $produkMenipis = Produk::whereColumn('stok_etalase', '<=', 'stok_minimum')->get();
+            $produkMenipis = Produk::where(function ($q) {
+                    $q->whereNull('tipe_produksi')->orWhere('tipe_produksi', '!=', 'Kustom');
+                })
+                ->whereColumn('stok_etalase', '<=', 'stok_minimum')
+                ->get();
 
             return view('dashboard', [
                 'roleView' => 'dapur',
@@ -164,14 +192,18 @@ class DashboardController extends Controller
             }
 
             if ($user->hasPermission('dapur')) {
+                $kustomFilter = fn ($q) => $q->where('tipe_produksi', 'Kustom');
                 $data['antreanMenunggu'] = Transaksi::whereDate('tanggal_waktu', $today)
                     ->where('status_pesanan', 'Menunggu Dapur')
+                    ->whereHas('detailTransaksis.produk', $kustomFilter)
                     ->count();
                 $data['sedangDimasak'] = Transaksi::whereDate('tanggal_waktu', $today)
                     ->where('status_pesanan', 'Sedang Disiapkan')
+                    ->whereHas('detailTransaksis.produk', $kustomFilter)
                     ->count();
                 $data['pesananAktifDapur'] = Transaksi::with(['details.produk'])
                     ->whereIn('status_pesanan', ['Menunggu Dapur', 'Sedang Disiapkan'])
+                    ->whereHas('detailTransaksis.produk', $kustomFilter)
                     ->latest('tanggal_waktu')
                     ->take(5)
                     ->get();

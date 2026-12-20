@@ -5,7 +5,7 @@
         <div class="min-w-0">
             <p class="text-sm text-gray-500 dark:text-gray-400">{{ \Carbon\Carbon::now()->translatedFormat('l, j F Y') }}</p>
             <h1 class="mt-1 font-display text-4xl sm:text-5xl font-extrabold tracking-tight leading-none text-gray-900 dark:text-gray-50">Dapur hari ini</h1>
-            <p class="mt-2 text-gray-500 dark:text-gray-400 max-w-xl">Pesanan dari kasir masuk secara langsung. Kelola antrean masak dan catat batch roti yang matang.</p>
+            <p class="mt-2 text-gray-500 dark:text-gray-400 max-w-xl">Pantau informasi pesanan kustom dari kasir dan catat produk matang yang siap masuk etalase.</p>
         </div>
         <a href="{{ route('dapur.index') }}" class="inline-flex items-center gap-2 self-start sm:self-auto flex-shrink-0 rounded-full bg-gray-900 dark:bg-gray-100 text-gray-50 dark:text-gray-900 h-[2.625rem] px-6 text-sm font-semibold hover:bg-indigo-600 dark:hover:bg-indigo-400 dark:hover:text-gray-900 transition-colors">
             Buka layar dapur
@@ -15,24 +15,24 @@
 
     <dl class="grid grid-cols-2 lg:grid-cols-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-800 divide-x divide-y lg:divide-y-0 divide-gray-200 dark:divide-gray-700 overflow-hidden">
         <div class="p-5 sm:p-6">
-            <dt class="text-sm text-gray-500 dark:text-gray-400">Menunggu persiapan</dt>
+            <dt class="text-sm text-gray-500 dark:text-gray-400">Kustom menunggu</dt>
             <dd class="mt-2 font-display text-2xl sm:text-3xl font-extrabold tabular-nums {{ $antreanMenunggu > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-900 dark:text-gray-50' }}">{{ $antreanMenunggu }}</dd>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Pesanan baru dari kasir</p>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Orderan kustom baru</p>
         </div>
         <div class="p-5 sm:p-6">
-            <dt class="text-sm text-gray-500 dark:text-gray-400">Sedang diproses</dt>
+            <dt class="text-sm text-gray-500 dark:text-gray-400">Kustom dikerjakan</dt>
             <dd class="mt-2 font-display text-2xl sm:text-3xl font-extrabold tabular-nums text-gray-900 dark:text-gray-50">{{ $sedangDimasak }}<span class="ml-1.5 text-base font-semibold text-gray-400">pesanan</span></dd>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Dalam pengerjaan</p>
         </div>
         <div class="p-5 sm:p-6">
-            <dt class="text-sm text-gray-500 dark:text-gray-400">Selesai hari ini</dt>
+            <dt class="text-sm text-gray-500 dark:text-gray-400">Kustom selesai</dt>
             <dd class="mt-2 font-display text-2xl sm:text-3xl font-extrabold tabular-nums text-gray-900 dark:text-gray-50">{{ $siapSelesaiHariIni }}<span class="ml-1.5 text-base font-semibold text-gray-400">pesanan</span></dd>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Siap saji atau diambil</p>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Siap diambil hari ini</p>
         </div>
         <div class="p-5 sm:p-6">
-            <dt class="text-sm text-gray-500 dark:text-gray-400">Batch roti hari ini</dt>
-            <dd class="mt-2 font-display text-2xl sm:text-3xl font-extrabold tabular-nums text-gray-900 dark:text-gray-50">{{ $totalBatchProduksiHariIni }}<span class="ml-1.5 text-base font-semibold text-gray-400">batch</span></dd>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Sudah dicatat</p>
+            <dt class="text-sm text-gray-500 dark:text-gray-400">Input matang hari ini</dt>
+            <dd class="mt-2 font-display text-2xl sm:text-3xl font-extrabold tabular-nums text-gray-900 dark:text-gray-50">{{ $totalBatchProduksiHariIni }}<span class="ml-1.5 text-base font-semibold text-gray-400">catatan</span></dd>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Masuk stok etalase</p>
         </div>
     </dl>
 
@@ -40,8 +40,8 @@
         <section class="xl:col-span-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-800">
             <div class="flex items-baseline justify-between gap-4 px-5 sm:px-6 pt-5 sm:pt-6 pb-4">
                 <div>
-                    <h2 class="font-display text-xl font-extrabold text-gray-900 dark:text-gray-50">Antrean pesanan</h2>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">Menunggu atau sedang dikerjakan</p>
+                    <h2 class="font-display text-xl font-extrabold text-gray-900 dark:text-gray-50">Pesanan kustom dari kasir</h2>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Orderan khusus yang perlu disiapkan dapur</p>
                 </div>
                 <a href="{{ route('dapur.index') }}" class="flex-shrink-0 text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline underline-offset-4">Buka dapur</a>
             </div>

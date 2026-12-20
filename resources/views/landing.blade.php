@@ -3,7 +3,8 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{{ config('app.name', 'Kandekande') }} · Roti dan kue</title>
+        <title>{{ config('app.name', 'Kandakande') }} · Roti dan kue</title>
+        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
         <meta name="description" content="Toko roti dan kue Kandekande. Roti yang masih hangat setiap pagi dan kue ulang tahun sesuai pesananmu.">
 
         <link rel="preconnect" href="https://fonts.bunny.net">

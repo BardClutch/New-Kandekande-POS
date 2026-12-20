@@ -17,6 +17,15 @@ class ShiftKasirController extends Controller
     {
         $user = Auth::user();
 
+        // Segarkan rekap kas semua shift yang masih berjalan agar angka cash & QRIS/TF selalu akurat
+        $openShiftsQuery = ShiftKasir::where('status', 'Open');
+        if (!$user->isOwner()) {
+            $openShiftsQuery->where('id_user', $user->id);
+        }
+        foreach ($openShiftsQuery->get() as $openShift) {
+            $openShift->hitungUlangKas();
+        }
+
         $query = ShiftKasir::with(['user', 'transaksis'])
             ->orderBy('id_shift', 'desc');
 
@@ -44,15 +53,33 @@ class ShiftKasirController extends Controller
         $totalNonTunaiHariIni = (clone $baseStatQuery)->sum('total_penjualan_nontunai');
         $totalSelisihHariIni = (clone $baseStatQuery)->where('status', 'Closed')->sum('selisih');
 
+        $totalTransferHariIni = 0.0;
+        $totalQrisHariIni = 0.0;
+        foreach ((clone $baseStatQuery)->with('transaksis')->get() as $shiftHariIni) {
+            $rincianHariIni = $shiftHariIni->rincianPembayaran();
+            $totalTransferHariIni += $rincianHariIni['transfer'];
+            $totalQrisHariIni += $rincianHariIni['qris'];
+        }
+
         $currentActiveShift = $user->activeShift();
+        if ($currentActiveShift) {
+            $currentActiveShift->load('transaksis');
+        }
+
+        $rekapTutupShift = session('cetak_shift_id')
+            ? ShiftKasir::with(['user', 'transaksis'])->find(session('cetak_shift_id'))
+            : null;
 
         return view('shift.index', compact(
             'shifts',
             'activeShiftCount',
             'totalKasHariIni',
             'totalNonTunaiHariIni',
+            'totalTransferHariIni',
+            'totalQrisHariIni',
             'totalSelisihHariIni',
-            'currentActiveShift'
+            'currentActiveShift',
+            'rekapTutupShift'
         ));
     }
 
@@ -90,6 +117,8 @@ class ShiftKasirController extends Controller
             'status' => 'Open',
             'catatan' => $request->input('catatan'),
         ]);
+
+        $shift->hitungUlangKas();
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -169,16 +198,20 @@ class ShiftKasirController extends Controller
 
         if ($activeShift) {
             $activeShift->hitungUlangKas();
+            $activeShift->load('transaksis');
+            $rincian = $activeShift->rincianPembayaran();
             return response()->json([
                 'has_active_shift' => true,
                 'shift' => [
                     'id_shift' => $activeShift->id_shift,
                     'waktu_buka' => $activeShift->waktu_buka->format('d/m/Y H:i'),
-                    'modal_awal' => (float)$activeShift->modal_awal,
-                    'total_penjualan_tunai' => (float)$activeShift->total_penjualan_tunai,
-                    'total_penjualan_nontunai' => (float)$activeShift->total_penjualan_nontunai,
+                    'modal_awal' => (float) $activeShift->modal_awal,
+                    'total_penjualan_tunai' => (float) $activeShift->total_penjualan_tunai,
+                    'total_penjualan_nontunai' => (float) $activeShift->total_penjualan_nontunai,
+                    'total_penjualan_transfer' => (float) $rincian['transfer'],
+                    'total_penjualan_qris' => (float) $rincian['qris'],
                     'total_transaksi' => $activeShift->total_transaksi,
-                    'kas_akhir_sistem' => (float)$activeShift->kas_akhir_sistem,
+                    'kas_akhir_sistem' => (float) $activeShift->kas_akhir_sistem,
                 ]
             ]);
         }
@@ -194,6 +227,11 @@ class ShiftKasirController extends Controller
      */
     public function cetak(ShiftKasir $shift)
     {
+        $user = Auth::user();
+        if ($shift->id_user !== $user->id && !$user->isOwner()) {
+            abort(403, 'Anda tidak berhak melihat atau mencetak laporan shift pengguna lain.');
+        }
+
         $shift->load(['user', 'transaksis.detailTransaksis.produk']);
         $shift->hitungUlangKas();
 

@@ -2,7 +2,7 @@
     <x-page title="Bahan baku" sub="Pantau stok fisik bahan baku di gudang.">
         <x-slot name="actions">
             <x-btn variant="secondary" :href="route('restock.index')">Riwayat restock</x-btn>
-            <x-btn :href="route('bahanbaku.create')">Catat bahan masuk</x-btn>
+            <x-btn :href="route('bahanbaku.create')">+ Tambah bahan baku</x-btn>
         </x-slot>
 
         <x-panel flush>
