@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Produk;
 use App\Models\ProduksiDapur;
 use App\Models\Transaksi;
+use App\Services\PusherBroadcaster;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -37,7 +38,9 @@ class DapurController extends Controller
                 $q->where('tipe_produksi', 'Kustom');
             })->max('id_transaksi') ?? 0;
 
-        return view('dapur.index', compact('produksis', 'produks', 'pesananMasuk', 'latestTransaksiId'));
+        $pusherConfig = PusherBroadcaster::clientConfig();
+
+        return view('dapur.index', compact('produksis', 'produks', 'pesananMasuk', 'latestTransaksiId', 'pusherConfig'));
     }
 
     public function store(Request $request)
@@ -241,6 +244,17 @@ class DapurController extends Controller
             'status_pesanan' => $request->status_pesanan
         ]);
 
+        if (PusherBroadcaster::isConfigured()) {
+            PusherBroadcaster::trigger(
+                PusherBroadcaster::CHANNEL_DAPUR,
+                'status-pesanan-diubah',
+                [
+                    'id_transaksi' => $transaksi->id_transaksi,
+                    'status_pesanan' => $transaksi->status_pesanan,
+                ]
+            );
+        }
+
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true, 
@@ -250,5 +264,32 @@ class DapurController extends Controller
         }
 
         return redirect()->route('dapur.index')->with('success', "Status Pesanan #{$transaksi->id_transaksi} diperbarui menjadi '{$transaksi->status_pesanan}'");
+    }
+
+    /**
+     * Endpoint otorisasi Private Channel WebSocket Pusher untuk staf Dapur & Owner
+     */
+    public function pusherAuth(Request $request)
+    {
+        $request->validate([
+            'socket_id' => 'required|string|max:100',
+            'channel_name' => 'required|string|max:100',
+        ]);
+
+        $channelName = (string) $request->input('channel_name');
+        if ($channelName !== PusherBroadcaster::CHANNEL_DAPUR) {
+            abort(403, 'Channel WebSocket tidak diizinkan.');
+        }
+
+        $auth = PusherBroadcaster::authorizePrivateChannel(
+            (string) $request->input('socket_id'),
+            $channelName
+        );
+
+        if (!$auth) {
+            return response()->json(['message' => 'Pusher belum dikonfigurasi.'], 503);
+        }
+
+        return response()->json($auth);
     }
 }

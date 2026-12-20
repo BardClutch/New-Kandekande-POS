@@ -8,6 +8,7 @@ use App\Models\DiskonPromo;
 use App\Models\Transaksi;
 use App\Models\DetailTransaksi;
 use App\Models\Pelanggan;
+use App\Services\PusherBroadcaster;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -219,6 +220,36 @@ class KasirController extends Controller
             }
 
             DB::commit();
+
+            // Kirim notifikasi WebSocket real-time ke layar Dapur jika ada pesanan kustom
+            if ($hasKustomOrder && PusherBroadcaster::isConfigured()) {
+                $transaksi->load(['detailTransaksis.produk', 'pelanggan']);
+                $payloadDapur = [
+                    'id_transaksi' => $transaksi->id_transaksi,
+                    'jenis_pesanan' => $transaksi->jenis_pesanan,
+                    'status_pesanan' => $transaksi->status_pesanan,
+                    'nama_pelanggan' => $transaksi->nama_pelanggan,
+                    'no_hp_pelanggan' => $transaksi->no_hp_pelanggan,
+                    'catatan_pesanan' => $transaksi->catatan_pesanan,
+                    'pelanggan' => $transaksi->pelanggan ? [
+                        'nama_pelanggan' => $transaksi->pelanggan->nama_pelanggan,
+                        'no_hp' => $transaksi->pelanggan->no_hp,
+                    ] : null,
+                    'detail_transaksis' => $transaksi->detailTransaksis->map(fn ($d) => [
+                        'qty_beli' => (int) $d->qty_beli,
+                        'produk' => $d->produk ? [
+                            'nama_produk' => $d->produk->nama_produk,
+                            'tipe_produksi' => $d->produk->tipe_produksi,
+                        ] : null,
+                    ])->values()->all(),
+                ];
+
+                PusherBroadcaster::trigger(
+                    PusherBroadcaster::CHANNEL_DAPUR,
+                    'pesanan-kustom-baru',
+                    $payloadDapur
+                );
+            }
 
             $ringkasanBayar = 'Total Rp ' . number_format($total_belanja_calculated, 0, ',', '.')
                 . ' · Uang diterima Rp ' . number_format($uangDiterima, 0, ',', '.')

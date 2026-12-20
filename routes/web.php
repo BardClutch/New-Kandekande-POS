@@ -53,6 +53,7 @@ Route::middleware(['auth', 'role:Owner,Kasir'])->group(function () {
 Route::middleware(['auth', 'role:Owner,Dapur'])->group(function () {
     Route::get('/dapur', [App\Http\Controllers\DapurController::class, 'index'])->name('dapur.index');
     Route::get('/dapur/cek-pesanan', [App\Http\Controllers\DapurController::class, 'cekPesananBaru'])->name('dapur.cek_pesanan');
+    Route::post('/dapur/pusher-auth', [App\Http\Controllers\DapurController::class, 'pusherAuth'])->name('dapur.pusher_auth');
     Route::patch('/dapur/pesanan/{transaksi}/status', [App\Http\Controllers\DapurController::class, 'updateStatusPesanan'])->name('dapur.update_status_pesanan');
     Route::post('/dapur', [App\Http\Controllers\DapurController::class, 'store'])->name('dapur.store');
     Route::patch('/dapur/{dapur}/status', [App\Http\Controllers\DapurController::class, 'updateStatus'])->name('dapur.updateStatus');

@@ -89,7 +89,10 @@
                         </div>
 
                         <div class="flex items-center gap-3 text-sm">
-                            <span class="inline-flex items-center gap-1.5 text-gray-500 dark:text-gray-400"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Sinkron tiap 4 detik</span>
+                            <span id="ws_status_indicator" class="inline-flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
+                                <span id="ws_status_dot" class="w-2 h-2 rounded-full {{ !empty($pusherConfig['enabled']) ? 'bg-amber-500' : 'bg-emerald-500' }}"></span>
+                                <span id="ws_status_text">{{ !empty($pusherConfig['enabled']) ? 'Menghubungkan WebSocket...' : 'Sinkron tiap 4 detik' }}</span>
+                            </span>
                             <button type="button" id="btn_toggle_audio" onclick="toggleKitchenAudio()" class="font-semibold text-gray-700 dark:text-gray-200 hover:text-indigo-600 dark:hover:text-indigo-400">
                                 <span id="audio_text">Bel dapur: aktif</span>
                             </button>
@@ -336,6 +339,28 @@
 
         const BTN_SIAP = 'w-full rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 text-sm transition-colors';
 
+        function applyOrderStatusUI(orderId, newStatus) {
+            const card = document.getElementById(`order-card-${orderId}`);
+            if (!card) return;
+
+            if (newStatus === 'Siap Disajikan' || newStatus === 'Selesai') {
+                card.classList.add('opacity-40', 'scale-95');
+                setTimeout(() => { card.remove(); updateOrderCountBadge(); }, 400);
+            } else {
+                const badge = card.querySelector('.order-status-badge');
+                if (badge) {
+                    badge.textContent = newStatus;
+                    badge.className = 'order-status-badge text-sm font-semibold text-indigo-600 dark:text-indigo-400';
+                }
+                card.classList.remove('border-amber-400', 'dark:border-amber-600');
+                card.classList.add('border-gray-200', 'dark:border-gray-700');
+                const actions = card.querySelector('.border-t button');
+                if (actions) {
+                    actions.outerHTML = `<button type="button" onclick="updateKitchenOrderStatus(${orderId}, 'Siap Disajikan')" class="${BTN_SIAP}">Pesanan kustom siap</button>`;
+                }
+            }
+        }
+
         // Ubah status pesanan kustom lewat AJAX
         async function updateKitchenOrderStatus(orderId, newStatus) {
             try {
@@ -350,25 +375,7 @@
                 });
 
                 if (res.ok) {
-                    const card = document.getElementById(`order-card-${orderId}`);
-                    if (card) {
-                        if (newStatus === 'Siap Disajikan' || newStatus === 'Selesai') {
-                            card.classList.add('opacity-40', 'scale-95');
-                            setTimeout(() => { card.remove(); updateOrderCountBadge(); }, 500);
-                        } else {
-                            const badge = card.querySelector('.order-status-badge');
-                            if (badge) {
-                                badge.textContent = newStatus;
-                                badge.className = 'order-status-badge text-sm font-semibold text-indigo-600 dark:text-indigo-400';
-                            }
-                            card.classList.remove('border-amber-400', 'dark:border-amber-600');
-                            card.classList.add('border-gray-200', 'dark:border-gray-700');
-                            const actions = card.querySelector('.border-t button');
-                            if (actions) {
-                                actions.outerHTML = `<button type="button" onclick="updateKitchenOrderStatus(${orderId}, 'Siap Disajikan')" class="${BTN_SIAP}">Pesanan kustom siap</button>`;
-                            }
-                        }
-                    }
+                    applyOrderStatusUI(orderId, newStatus);
                 }
             } catch (err) {
                 console.error('Failed to update status:', err);
@@ -392,8 +399,31 @@
             }
         }
 
-        // Polling pesanan kustom baru tiap 4 detik
+        // Sinkronisasi pesanan kustom baru (WebSocket Pusher utama + fallback AJAX polling 4 detik)
         let lastKnownOrderId = {{ $latestTransaksiId ?? 0 }};
+        let pollTimer = null;
+
+        function handleIncomingOrders(orders) {
+            if (!Array.isArray(orders) || orders.length === 0) return;
+
+            let adaBaru = false;
+            orders.forEach(order => {
+                const orderId = Number(order.id_transaksi || 0);
+                if (orderId > lastKnownOrderId) {
+                    lastKnownOrderId = orderId;
+                }
+                if (!document.getElementById(`order-card-${orderId}`)) {
+                    adaBaru = true;
+                    showKitchenToast(order);
+                    appendOrderCard(order);
+                }
+            });
+
+            if (adaBaru) {
+                if (kitchenAudioEnabled) playKitchenBell();
+                updateOrderCountBadge();
+            }
+        }
 
         async function pollKitchenOrders() {
             try {
@@ -402,19 +432,32 @@
                 const data = await res.json();
 
                 if (data.has_new && data.new_orders && data.new_orders.length > 0) {
-                    lastKnownOrderId = data.latest_id;
-                    if (kitchenAudioEnabled) playKitchenBell();
-
-                    data.new_orders.forEach(order => {
-                        showKitchenToast(order);
-                        appendOrderCard(order);
-                    });
-
-                    updateOrderCountBadge();
+                    if (Number(data.latest_id || 0) > lastKnownOrderId) {
+                        lastKnownOrderId = Number(data.latest_id);
+                    }
+                    handleIncomingOrders(data.new_orders);
                 }
             } catch (e) {
                 console.warn('Kitchen poll error:', e);
             }
+        }
+
+        function setSyncIndicator(dotClass, labelText) {
+            const dot = document.getElementById('ws_status_dot');
+            const txt = document.getElementById('ws_status_text');
+            if (dot) dot.className = `w-2 h-2 rounded-full ${dotClass}`;
+            if (txt) txt.textContent = labelText;
+        }
+
+        function startFallbackPolling() {
+            if (pollTimer) return;
+            pollTimer = setInterval(pollKitchenOrders, 4000);
+        }
+
+        function stopFallbackPolling() {
+            if (!pollTimer) return;
+            clearInterval(pollTimer);
+            pollTimer = null;
         }
 
         function appendOrderCard(order) {
@@ -482,7 +525,78 @@
             container.prepend(card);
         }
 
-        setInterval(pollKitchenOrders, 4000);
+        function initKitchenWebSocket() {
+            const pusherCfg = @json($pusherConfig ?? ['enabled' => false]);
+            if (!pusherCfg.enabled || !pusherCfg.key) {
+                setSyncIndicator('bg-emerald-500', 'Sinkron tiap 4 detik');
+                startFallbackPolling();
+                return;
+            }
+
+            const script = document.createElement('script');
+            script.src = 'https://js.pusher.com/8.4.0/pusher.min.js';
+            script.async = true;
+            script.onload = function () {
+                if (typeof window.Pusher === 'undefined') {
+                    setSyncIndicator('bg-emerald-500', 'Sinkron tiap 4 detik');
+                    startFallbackPolling();
+                    return;
+                }
+
+                const pusher = new window.Pusher(pusherCfg.key, {
+                    cluster: pusherCfg.cluster || 'ap1',
+                    forceTLS: true,
+                    channelAuthorization: {
+                        endpoint: '{{ route('dapur.pusher_auth') }}',
+                        transport: 'ajax',
+                        headers: {
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            'Accept': 'application/json'
+                        }
+                    }
+                });
+
+                pusher.connection.bind('connected', function () {
+                    stopFallbackPolling();
+                    setSyncIndicator('bg-emerald-500', 'WebSocket aktif');
+                });
+
+                pusher.connection.bind('connecting', function () {
+                    setSyncIndicator('bg-amber-500', 'Menghubungkan WebSocket...');
+                });
+
+                pusher.connection.bind('unavailable', function () {
+                    setSyncIndicator('bg-amber-500', 'Fallback sinkron 4 detik');
+                    startFallbackPolling();
+                });
+
+                pusher.connection.bind('disconnected', function () {
+                    setSyncIndicator('bg-amber-500', 'Fallback sinkron 4 detik');
+                    startFallbackPolling();
+                });
+
+                const channel = pusher.subscribe(pusherCfg.channel);
+                channel.bind('pesanan-kustom-baru', function (orderData) {
+                    handleIncomingOrders([orderData]);
+                });
+                channel.bind('status-pesanan-diubah', function (data) {
+                    if (data && data.id_transaksi && data.status_pesanan) {
+                        applyOrderStatusUI(data.id_transaksi, data.status_pesanan);
+                    }
+                });
+                channel.bind('pusher:subscription_error', function () {
+                    setSyncIndicator('bg-amber-500', 'Fallback sinkron 4 detik');
+                    startFallbackPolling();
+                });
+            };
+            script.onerror = function () {
+                setSyncIndicator('bg-emerald-500', 'Sinkron tiap 4 detik');
+                startFallbackPolling();
+            };
+            document.head.appendChild(script);
+        }
+
+        initKitchenWebSocket();
         updateAudioButtonUI();
 
         // Kalkulator reaktif produk matang
