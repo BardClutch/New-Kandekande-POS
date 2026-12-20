@@ -1,8 +1,8 @@
 <x-app-layout>
-    <div class="flex flex-col lg:h-[calc(100vh-3.5rem)]">
+    <div class="flex flex-col lg:h-[calc(100vh-3.5rem)] lg:overflow-hidden">
 
         <!-- Bar atas kasir -->
-        <div class="flex-none px-4 sm:px-6 lg:px-8 py-4 border-b border-gray-200 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex-none px-4 sm:px-6 lg:px-8 py-3 border-b border-gray-200 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-baseline gap-4 flex-wrap min-w-0">
                 <h1 class="font-display text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Kasir</h1>
                 @if($activeShift)
@@ -32,7 +32,7 @@
             </div>
         </div>
 
-        <div class="flex-1 min-h-0 flex flex-col lg:flex-row">
+        <div class="flex-1 min-h-0 flex flex-col lg:flex-row lg:overflow-hidden">
 
             <!-- Produk -->
             <div class="flex-1 min-w-0 lg:overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-6">
@@ -127,109 +127,118 @@
 
             <!-- Keranjang -->
             <form action="{{ route('kasir.store') }}" method="POST" id="formKasir"
-                  class="w-full lg:w-[340px] xl:w-[400px] flex-none flex flex-col bg-white dark:bg-gray-800 border-t lg:border-t-0 lg:border-l border-gray-200 dark:border-gray-800 lg:min-h-0">
+                  class="w-full lg:w-[340px] xl:w-[400px] flex-none flex flex-col bg-white dark:bg-gray-800 border-t lg:border-t-0 lg:border-l border-gray-200 dark:border-gray-800 lg:h-full lg:min-h-0 lg:overflow-hidden">
                 @csrf
 
-                <div class="flex-none flex items-baseline justify-between px-5 pt-5 pb-3">
-                    <h2 class="font-display text-xl font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Pesanan</h2>
+                <div class="flex-none flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-gray-700">
+                    <div class="flex items-center gap-2">
+                        <h2 class="font-display text-lg font-extrabold tracking-tight text-gray-900 dark:text-gray-50">Pesanan</h2>
+                        <span id="cart-count-badge" class="hidden px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200">0 item</span>
+                    </div>
                     <button type="button" class="text-sm font-semibold text-gray-500 hover:text-red-600 dark:hover:text-red-400 transition-colors" onclick="window.clearCart()">Kosongkan</button>
                 </div>
 
-                <!-- Isi keranjang -->
-                <div class="flex-1 min-h-[140px] lg:min-h-0 overflow-y-auto custom-scrollbar px-5 divide-y divide-gray-200 dark:divide-gray-700 border-y border-gray-200 dark:border-gray-700" id="cart-items">
-                    <div class="py-10 text-center">
-                        <p class="text-sm text-gray-400">Keranjang masih kosong</p>
+                <!-- Area tengah yang dapat digulir: daftar pesanan + detail pembayaran -->
+                <div id="cart-scroll-area" class="flex-1 min-h-0 lg:overflow-y-auto custom-scrollbar flex flex-col">
+                    <!-- Isi keranjang -->
+                    <div class="grow shrink-0 min-h-[200px] xl:min-h-[220px] px-5 divide-y divide-gray-200 dark:divide-gray-700 flex flex-col" id="cart-items">
+                        <div class="my-auto py-8 text-center">
+                            <p class="text-sm text-gray-400">Keranjang masih kosong</p>
+                            <p class="text-xs text-gray-400/80 mt-0.5">Pilih produk di sebelah kiri untuk menambahkan</p>
+                        </div>
+                    </div>
+
+                    <div class="flex-none px-5 py-3.5 space-y-3 border-t border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/30">
+                        <!-- Pelanggan -->
+                        <div x-data="{
+                            open: false,
+                            selectedName: '',
+                            selectedPhone: '',
+                            selectedTier: '',
+                            pelangganList: @js($pelanggans ?? []),
+                            onCustomerSelect(val) {
+                                const found = this.pelangganList.find(p => p.nama_pelanggan.toLowerCase() === val.toLowerCase());
+                                if (found) {
+                                    this.selectedPhone = found.no_hp || '';
+                                    this.selectedTier = found.tipe_pelanggan || '';
+                                } else {
+                                    this.selectedTier = '';
+                                }
+                            }
+                        }">
+                            <button type="button" @click="open = !open" class="w-full flex items-center justify-between text-sm font-semibold text-gray-700 dark:text-gray-200">
+                                <span>Pelanggan <span class="font-normal text-gray-400">(opsional)</span><span x-show="selectedTier" x-text="' · ' + selectedTier" class="text-indigo-600 dark:text-indigo-400"></span></span>
+                                <svg class="w-4 h-4 text-gray-400 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="open" x-cloak class="mt-2.5 space-y-2">
+                                <input type="text" name="nama_pelanggan" list="pelanggan_datalist" x-model="selectedName" @input="onCustomerSelect($event.target.value)" placeholder="Nama pelanggan atau cari riwayat" class="inp !h-9 !py-1.5 !text-sm">
+                                <datalist id="pelanggan_datalist">
+                                    @foreach($pelanggans as $cust)
+                                        <option value="{{ $cust->nama_pelanggan }}">{{ $cust->nama_pelanggan }} ({{ $cust->tipe_pelanggan }} - {{ $cust->no_hp ?? 'No WA -' }})</option>
+                                    @endforeach
+                                </datalist>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input type="text" name="no_hp_pelanggan" x-model="selectedPhone" placeholder="WhatsApp (08...)" class="inp !h-9 !py-1.5 !text-sm">
+                                    <input type="text" name="catatan_pesanan" placeholder="Catatan pesanan" class="inp !h-9 !py-1.5 !text-sm">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Pembayaran -->
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div class="fld">
+                                <label for="jenis_pesanan" class="!text-xs !mb-1 !text-gray-500 dark:!text-gray-400">Jenis pesanan</label>
+                                <select name="jenis_pesanan" id="jenis_pesanan" class="inp !h-9 !py-1.5 !text-sm">
+                                    <option value="Offline">Offline</option>
+                                    <option value="Whatsapp">WhatsApp</option>
+                                </select>
+                            </div>
+                            <div class="fld">
+                                <label for="metode_pembayaran" class="!text-xs !mb-1 !text-gray-500 dark:!text-gray-400">Metode bayar</label>
+                                <select name="metode_pembayaran" id="metode_pembayaran" onchange="handlePaymentMethodChange()" class="inp !h-9 !py-1.5 !text-sm">
+                                    <option value="Tunai">Tunai</option>
+                                    <option value="Transfer">Transfer / QRIS</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="cash-calculator-box" class="space-y-2">
+                            <div class="flex items-center justify-between gap-3">
+                                <label for="uangDiterimaInput" class="text-sm text-gray-600 dark:text-gray-300">Uang diterima</label>
+                                <div class="relative w-40">
+                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">Rp</span>
+                                    <input type="number" id="uangDiterimaInput" placeholder="0" class="inp !h-9 !py-1.5 !text-sm !pl-9 text-right tabular-nums" oninput="calculateChange()">
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                                <button type="button" onclick="setQuickCash('pas')" class="text-xs font-semibold px-2.5 py-1 rounded-full border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-gray-900 dark:hover:border-gray-300">Uang pas</button>
+                                <button type="button" onclick="setQuickCash(20000)" class="text-xs font-semibold px-2.5 py-1 rounded-full border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-gray-900 dark:hover:border-gray-300">20rb</button>
+                                <button type="button" onclick="setQuickCash(50000)" class="text-xs font-semibold px-2.5 py-1 rounded-full border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-gray-900 dark:hover:border-gray-300">50rb</button>
+                                <button type="button" onclick="setQuickCash(100000)" class="text-xs font-semibold px-2.5 py-1 rounded-full border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-gray-900 dark:hover:border-gray-300">100rb</button>
+                            </div>
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-gray-600 dark:text-gray-300">Kembalian</span>
+                                <span class="font-bold tabular-nums text-gray-800 dark:text-gray-200" id="display-kembalian">Rp 0</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <div class="flex-none px-5 py-4 space-y-4">
-                    <!-- Pelanggan -->
-                    <div x-data="{
-                        open: false,
-                        selectedName: '',
-                        selectedPhone: '',
-                        selectedTier: '',
-                        pelangganList: @js($pelanggans ?? []),
-                        onCustomerSelect(val) {
-                            const found = this.pelangganList.find(p => p.nama_pelanggan.toLowerCase() === val.toLowerCase());
-                            if (found) {
-                                this.selectedPhone = found.no_hp || '';
-                                this.selectedTier = found.tipe_pelanggan || '';
-                            } else {
-                                this.selectedTier = '';
-                            }
-                        }
-                    }">
-                        <button type="button" @click="open = !open" class="w-full flex items-center justify-between text-sm font-semibold text-gray-700 dark:text-gray-200">
-                            <span>Pelanggan <span class="font-normal text-gray-400">(opsional)</span><span x-show="selectedTier" x-text="' · ' + selectedTier" class="text-indigo-600 dark:text-indigo-400"></span></span>
-                            <svg class="w-4 h-4 text-gray-400 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                        </button>
-                        <div x-show="open" x-cloak class="mt-3 space-y-2">
-                            <input type="text" name="nama_pelanggan" list="pelanggan_datalist" x-model="selectedName" @input="onCustomerSelect($event.target.value)" placeholder="Nama pelanggan atau cari riwayat" class="inp !py-2 !text-sm">
-                            <datalist id="pelanggan_datalist">
-                                @foreach($pelanggans as $cust)
-                                    <option value="{{ $cust->nama_pelanggan }}">{{ $cust->nama_pelanggan }} ({{ $cust->tipe_pelanggan }} - {{ $cust->no_hp ?? 'No WA -' }})</option>
-                                @endforeach
-                            </datalist>
-                            <div class="grid grid-cols-2 gap-2">
-                                <input type="text" name="no_hp_pelanggan" x-model="selectedPhone" placeholder="WhatsApp (08...)" class="inp !py-2 !text-sm">
-                                <input type="text" name="catatan_pesanan" placeholder="Catatan pesanan" class="inp !py-2 !text-sm">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Pembayaran -->
-                    <div class="grid grid-cols-2 gap-3">
-                        <div class="fld">
-                            <label for="jenis_pesanan" class="!text-xs !mb-1 !text-gray-500">Jenis pesanan</label>
-                            <select name="jenis_pesanan" id="jenis_pesanan" class="inp !py-2 !text-sm">
-                                <option value="Offline">Offline</option>
-                                <option value="Whatsapp">WhatsApp</option>
-                            </select>
-                        </div>
-                        <div class="fld">
-                            <label for="metode_pembayaran" class="!text-xs !mb-1 !text-gray-500">Metode bayar</label>
-                            <select name="metode_pembayaran" id="metode_pembayaran" onchange="handlePaymentMethodChange()" class="inp !py-2 !text-sm">
-                                <option value="Tunai">Tunai</option>
-                                <option value="Transfer">Transfer / QRIS</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div id="cash-calculator-box" class="space-y-2">
-                        <div class="flex items-center justify-between gap-3">
-                            <label for="uangDiterimaInput" class="text-sm text-gray-600 dark:text-gray-300">Uang diterima</label>
-                            <div class="relative w-40">
-                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">Rp</span>
-                                <input type="number" id="uangDiterimaInput" placeholder="0" class="inp !py-2 !text-sm !pl-9 text-right tabular-nums" oninput="calculateChange()">
-                            </div>
-                        </div>
-                        <div class="flex items-center justify-end gap-1.5 flex-wrap">
-                            <button type="button" onclick="setQuickCash('pas')" class="text-xs font-semibold px-2.5 py-1 rounded-full border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-gray-900 dark:hover:border-gray-300">Uang pas</button>
-                            <button type="button" onclick="setQuickCash(20000)" class="text-xs font-semibold px-2.5 py-1 rounded-full border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-gray-900 dark:hover:border-gray-300">20rb</button>
-                            <button type="button" onclick="setQuickCash(50000)" class="text-xs font-semibold px-2.5 py-1 rounded-full border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-gray-900 dark:hover:border-gray-300">50rb</button>
-                            <button type="button" onclick="setQuickCash(100000)" class="text-xs font-semibold px-2.5 py-1 rounded-full border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-gray-900 dark:hover:border-gray-300">100rb</button>
-                        </div>
-                        <div class="flex items-center justify-between text-sm">
-                            <span class="text-gray-600 dark:text-gray-300">Kembalian</span>
-                            <span class="font-bold tabular-nums text-gray-800 dark:text-gray-200" id="display-kembalian">Rp 0</span>
-                        </div>
-                    </div>
-
-                    <!-- Total -->
-                    <div class="pt-4 border-t border-gray-200 dark:border-gray-700 space-y-1.5">
-                        <div class="flex items-center justify-between text-sm">
-                            <span class="text-gray-600 dark:text-gray-300">Potongan diskon</span>
-                            <span class="tabular-nums text-emerald-600 dark:text-emerald-400" id="total-diskon">Rp 0</span>
+                <!-- Total & tombol bayar (menempel di bawah) -->
+                <div class="flex-none px-5 py-3 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 space-y-2.5">
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-gray-500 dark:text-gray-400">Potongan diskon</span>
+                            <span class="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400" id="total-diskon">Rp 0</span>
                         </div>
                         <div class="flex items-baseline justify-between">
-                            <span class="font-semibold text-gray-900 dark:text-gray-100">Total bayar</span>
-                            <span class="font-display text-3xl font-extrabold tabular-nums text-gray-900 dark:text-gray-50" id="total-display">Rp 0</span>
+                            <span class="text-sm font-semibold text-gray-900 dark:text-gray-100">Total bayar</span>
+                            <span class="font-display text-2xl font-extrabold tabular-nums text-gray-900 dark:text-gray-50" id="total-display">Rp 0</span>
                         </div>
                     </div>
 
                     <button type="submit" id="btn-checkout" disabled
-                            class="w-full rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-display text-lg font-extrabold py-3.5 transition-colors opacity-50 cursor-not-allowed">
+                            class="w-full rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-display text-base font-extrabold py-2.5 transition-colors opacity-50 cursor-not-allowed">
                         Proses pembayaran
                     </button>
                 </div>
@@ -329,16 +338,24 @@
             if (Object.keys(cart).length > 0) { cart = {}; renderCart(); }
         };
 
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
         function renderCart() {
             const container = document.getElementById('cart-items');
             const totalDisplay = document.getElementById('total-display');
             const totalDiskonDisplay = document.getElementById('total-diskon');
             const btnCheckout = document.getElementById('btn-checkout');
+            const countBadge = document.getElementById('cart-count-badge');
 
             container.innerHTML = '';
             let total = 0;
             let totalDiscountVal = 0;
             let itemCount = 0;
+            let totalQty = 0;
 
             for (const key in cart) {
                 if (cart.hasOwnProperty(key)) {
@@ -350,27 +367,37 @@
                     total += subtotal;
                     totalDiscountVal += discountAmount * item.qty;
                     itemCount++;
+                    totalQty += item.qty;
 
                     const row = document.createElement('div');
-                    row.className = 'py-3 flex items-start justify-between gap-3';
+                    row.className = 'py-2.5 flex flex-col gap-1.5';
                     row.innerHTML = `
-                        <div class="min-w-0 flex-1">
-                            <div class="font-semibold text-gray-900 dark:text-gray-100 truncate">${item.name}</div>
-                            <div class="text-sm text-gray-500 dark:text-gray-400 tabular-nums">Rp${Math.round(finalPrice).toLocaleString('id-ID')} × ${item.qty}</div>
-                            <input type="hidden" name="id_produk[]" value="${item.id}">
-                            <input type="hidden" name="qty_beli[]" value="${item.qty}">
-                            <div class="flex items-center gap-1 mt-2">
-                                <button type="button" class="w-7 h-7 rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-gray-900 dark:hover:border-gray-300 flex items-center justify-center font-bold" onclick="window.updateQty(${item.id}, -1)" aria-label="Kurangi">−</button>
-                                <span class="text-sm font-bold w-6 text-center tabular-nums select-none">${item.qty}</span>
-                                <button type="button" class="w-7 h-7 rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-gray-900 dark:hover:border-gray-300 flex items-center justify-center font-bold" onclick="window.updateQty(${item.id}, 1)" aria-label="Tambah">+</button>
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="text-sm font-semibold text-gray-900 dark:text-gray-100 leading-snug">${escapeHtml(item.name)}</span>
+                            <span class="text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-100 flex-shrink-0">Rp ${Math.round(subtotal).toLocaleString('id-ID')}</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs text-gray-500 dark:text-gray-400 tabular-nums">Rp ${Math.round(finalPrice).toLocaleString('id-ID')} × ${item.qty}</span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" class="text-xs font-semibold text-red-600 dark:text-red-400 hover:underline underline-offset-4 mr-1" onclick="window.removeItem(${item.id})">Hapus</button>
+                                <button type="button" class="w-6 h-6 rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-gray-900 dark:hover:border-gray-300 flex items-center justify-center text-sm font-bold leading-none" onclick="window.updateQty(${item.id}, -1)" aria-label="Kurangi">−</button>
+                                <span class="text-xs font-bold w-5 text-center tabular-nums select-none text-gray-900 dark:text-gray-100">${item.qty}</span>
+                                <button type="button" class="w-6 h-6 rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:border-gray-900 dark:hover:border-gray-300 flex items-center justify-center text-sm font-bold leading-none" onclick="window.updateQty(${item.id}, 1)" aria-label="Tambah">+</button>
                             </div>
                         </div>
-                        <div class="text-right flex-shrink-0">
-                            <div class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">Rp${Math.round(subtotal).toLocaleString('id-ID')}</div>
-                            <button type="button" class="mt-2 text-xs font-semibold text-red-600 dark:text-red-400 hover:underline underline-offset-4" onclick="window.removeItem(${item.id})">Hapus</button>
-                        </div>
+                        <input type="hidden" name="id_produk[]" value="${item.id}">
+                        <input type="hidden" name="qty_beli[]" value="${item.qty}">
                     `;
                     container.appendChild(row);
+                }
+            }
+
+            if (countBadge) {
+                if (totalQty > 0) {
+                    countBadge.innerText = `${totalQty} item`;
+                    countBadge.classList.remove('hidden');
+                } else {
+                    countBadge.classList.add('hidden');
                 }
             }
 
@@ -397,7 +424,7 @@
             calculateChange();
 
             if (itemCount === 0) {
-                container.innerHTML = `<div class="py-10 text-center"><p class="text-sm text-gray-400">Keranjang masih kosong</p></div>`;
+                container.innerHTML = `<div class="my-auto py-8 text-center"><p class="text-sm text-gray-400">Keranjang masih kosong</p><p class="text-xs text-gray-400/80 mt-0.5">Pilih produk di sebelah kiri untuk menambahkan</p></div>`;
                 btnCheckout.disabled = true;
                 btnCheckout.classList.add('opacity-50', 'cursor-not-allowed');
             } else {
