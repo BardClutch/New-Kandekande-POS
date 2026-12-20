@@ -45,25 +45,25 @@
 
         <style>
             :root {
-                --bg: #FAF6EF;
+                --bg: #EAE2D6;
                 --ink: #1B1612;
-                --muted: #6F665E;
-                --line: #E8DFD2;
-                --card: #FFFFFF;
-                --accent: #D4501E;
+                --muted: #5E554C;
+                --line: #D2C7B7;
+                --card: #F4EFE7;
+                --accent: #C2491B;
                 --btn: #1B1612;
-                --on-btn: #FAF6EF;
-                --peach: #FBE4D8;
-                --mint: #D3EAD9;
-                --sun: #F7DC9B;
-                --rose: #F8D9D2;
-                --sand: #EEE8DE;
+                --on-btn: #F4EFE7;
+                --peach: #EED4C5;
+                --mint: #C4DDC9;
+                --sun: #E9CD88;
+                --rose: #EBC8BF;
+                --sand: #DDD4C6;
                 --ok: #1F6B3A;
                 --ann-bg: #1B1612; --ann-ink: #F3EEE7;
-                --mq-bg: #D4501E; --mq-ink: #FFFFFF;
+                --mq-bg: #C2491B; --mq-ink: #FAF6F0;
                 --band: #1B1612; --band-ink: #F3EEE7; --band-muted: #B5ABA1; --band-line: #3A332D; --band-accent: #F08A57; --band-num: #3A2418; --band-btn-ink: #14110F;
                 --hours-text: #4A4036;
-                --cta-bg: #D4501E; --cta-ink: #FFFFFF; --cta-btn-bg: #FFFFFF; --cta-btn-ink: #1B1612; --cta-line: #FFFFFF;
+                --cta-bg: #C2491B; --cta-ink: #FAF6F0; --cta-btn-bg: #F4EFE7; --cta-btn-ink: #1B1612; --cta-line: #F4EFE7;
                 --foot: #1B1612; --foot-ink: #F3EEE7; --foot-muted: #A39A91; --foot-accent: #F08A57; --foot-line: #3A332D; --word: #2A2420;
                 --display: 'Bricolage Grotesque', system-ui, sans-serif;
                 --body: 'Albert Sans', system-ui, sans-serif;

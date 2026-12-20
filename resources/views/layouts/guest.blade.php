@@ -23,14 +23,14 @@
         @include('partials.storefront-style')
         <style>
             :root {
-                --bg: #FAF9F6;
+                --bg: #E7E0D5;
                 --ink: #1B1612;
-                --muted: #78706A;
-                --line: #DEDAD3;
-                --field: #FFFFFF;
+                --muted: #645B51;
+                --line: #CEC4B4;
+                --field: #F7F3EC;
                 --btn: #1B1612;
-                --on-btn: #FAF9F6;
-                --accent: #D4501E;
+                --on-btn: #F3EEE6;
+                --accent: #C2491B;
                 --err: #B3261E;
                 --ok: #1F6B3A;
                 --display: 'Bricolage Grotesque', system-ui, sans-serif;

@@ -1,8 +1,8 @@
 import defaultTheme from 'tailwindcss/defaultTheme';
 import forms from '@tailwindcss/forms';
 
-const crust = { 50: '#FFF3EC', 100: '#FFE3D2', 200: '#FFC7A6', 300: '#FBA474', 400: '#F08A57', 500: '#E36A33', 600: '#D4501E', 700: '#B03F16', 800: '#8A3314', 900: '#6B2B14', 950: '#3F1809' };
-const rust = { 50: '#FDF1EE', 100: '#FBE0D9', 200: '#F6C2B5', 300: '#EE9C88', 400: '#E27560', 500: '#CC5440', 600: '#B03F2E', 700: '#8F3225', 800: '#72281F', 900: '#5A211A', 950: '#33100C' };
+const crust = { 50: '#F7E7DD', 100: '#F2D6C5', 200: '#EBBBA0', 300: '#E59B72', 400: '#F08A57', 500: '#D6612E', 600: '#C2491B', 700: '#9F3913', 800: '#7D2E11', 900: '#612511', 950: '#3B1608' };
+const rust = { 50: '#F6E5E1', 100: '#EFD2CB', 200: '#E4B5AA', 300: '#D89180', 400: '#E27560', 500: '#BC4D3A', 600: '#A13A2A', 700: '#822E22', 800: '#68241C', 900: '#521E18', 950: '#300F0B' };
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -29,7 +29,7 @@ export default {
                 '2xl': '0 14px 36px -12px rgba(27,22,18,.2)',
             },
             colors: {
-                gray: { 50: '#FAF9F6', 100: '#F3F1EC', 200: '#E6E2DA', 300: '#D3CEC4', 400: '#A8A097', 500: '#7D756C', 600: '#5F5851', 700: '#433D38', 800: '#2A2521', 900: '#1B1612', 950: '#14110F' },
+                gray: { 50: '#E7E0D5', 100: '#DDD5C8', 200: '#CEC4B4', 300: '#BBAE9B', 400: '#8C8174', 500: '#645B51', 600: '#4B443D', 700: '#36302A', 800: '#2A2521', 900: '#1B1612', 950: '#14110F' },
                 indigo: crust,
                 purple: rust,
                 violet: rust,
