@@ -5,19 +5,28 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      deploy_all:
+        description: 'Unggah ulang seluruh file aplikasi (tanpa vendor)'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: deploy-production
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   deploy:
-    name: Build & Deploy via FTPS
+    name: Build & Deploy Cepat via FTP
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
       - name: Ambil kode terbaru dari GitHub
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 5
 
       - name: Siapkan Node.js 22
         uses: actions/setup-node@v4
@@ -30,38 +39,69 @@ jobs:
           npm ci
           npm run build
 
-      - name: Hapus cache lokal sebelum upload
-        run: |
-          rm -rf bootstrap/cache/*.php
-
-      - name: Sinkronkan file aplikasi ke cPanel Rumahweb
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+      - name: Unggah file yang berubah ke cPanel Rumahweb
         env:
-          NODE_OPTIONS: --dns-result-order=ipv4first
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
-          timeout: 60000
-          server-dir: ${{ secrets.FTP_SERVER_DIR != '' && secrets.FTP_SERVER_DIR || './public_html/' }}
-          exclude: |
-            **/.git*
-            **/.git*/**
-            .github/**
-            node_modules/**
-            vendor/**
-            .env
-            .env.*
-            **/.htaccess
-            cgi-bin/**
-            storage/logs/**
-            storage/framework/sessions/**
-            storage/framework/views/**
-            storage/framework/cache/**
-            storage/app/opname_catatan.json
-            bootstrap/cache/*.php
-            tests/**
-            docs/**
-            *.zip
-            *.sql
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          DEPLOY_ALL: ${{ inputs.deploy_all }}
+        run: |
+          set -euo pipefail
+
+          RAW_DIR="${FTP_SERVER_DIR:-public_html}"
+          TARGET_DIR="${RAW_DIR#./}"
+          TARGET_DIR="${TARGET_DIR#/}"
+          TARGET_DIR="${TARGET_DIR%/}"
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$DEPLOY_ALL" = "true" ]; then
+            FILES=$(git ls-files)
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            FILES=$(git diff --name-only --diff-filter=ACMR "$BEFORE_SHA" "$CURRENT_SHA")
+            NON_CI=$(printf '%s\n' "$FILES" | grep -v '^\.github/' || true)
+            if [ -z "$NON_CI" ]; then
+              echo "Hanya workflow CI yang berubah; menyertakan file dari commit sebelumnya..."
+              FILES=$(git diff --name-only --diff-filter=ACMR HEAD~2 HEAD || true)
+            fi
+          else
+            FILES=$(git diff --name-only --diff-filter=ACMR HEAD~1 HEAD || git ls-files)
+          fi
+
+          # Filter keluar file internal/rahasia yang tidak boleh diunggah atau ditimpa
+          APP_FILES=$(printf '%s\n' "$FILES" | grep -Ev '^(\.github/|tests/|docs/|node_modules/|vendor/|storage/|\.git|\.env|\.htaccess|.*\.zip$|.*\.sql$)' || true)
+
+          # Selalu sertakan hasil build Vite terbaru
+          BUILD_FILES=$(find public/build -type f 2>/dev/null || true)
+
+          ALL_UPLOAD=$(printf '%s\n%s\n' "$APP_FILES" "$BUILD_FILES" | sed '/^$/d' | sort -u)
+
+          if [ -z "$ALL_UPLOAD" ]; then
+            echo "Tidak ada file aplikasi yang perlu diunggah."
+            exit 0
+          fi
+
+          TOTAL=$(printf '%s\n' "$ALL_UPLOAD" | wc -l)
+          echo "Mengunggah ${TOTAL} file ke cPanel..."
+
+          COUNT=0
+          while IFS= read -r FILE; do
+            [ -f "$FILE" ] || continue
+            COUNT=$((COUNT + 1))
+            if [ -n "$TARGET_DIR" ]; then
+              REMOTE_URL="ftp://${FTP_SERVER}/${TARGET_DIR}/${FILE}"
+            else
+              REMOTE_URL="ftp://${FTP_SERVER}/${FILE}"
+            fi
+            echo "[${COUNT}/${TOTAL}] Upload: ${FILE}"
+            curl -4 --disable-epsv --ftp-create-dirs \
+              --connect-timeout 15 --max-time 30 \
+              --retry 3 --retry-delay 2 \
+              --silent --show-error --fail \
+              -T "$FILE" "$REMOTE_URL" \
+              --user "${FTP_USERNAME}:${FTP_PASSWORD}"
+          done <<< "$ALL_UPLOAD"
+
+          echo "Deploy selesai (${COUNT} file berhasil diunggah)."
