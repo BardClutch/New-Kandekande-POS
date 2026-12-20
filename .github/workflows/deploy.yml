@@ -44,14 +44,25 @@ jobs:
         run: |
           rm -rf bootstrap/cache/*.php
 
+      - name: Cek koneksi TCP port 21 ke server FTP
+        continue-on-error: true
+        env:
+          TARGET_HOST: ${{ secrets.FTP_SERVER }}
+        run: |
+          IPV4=$(getent ahostsv4 "$TARGET_HOST" | awk 'NR==1{print $1}')
+          echo "IPv4 terdeteksi: ${IPV4:-tidak ditemukan}"
+          nc -zv -w 10 "${IPV4:-$TARGET_HOST}" 21
+
       - name: Sinkronkan file ke cPanel Rumahweb
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        env:
+          NODE_OPTIONS: --dns-result-order=ipv4first
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          security: loose
+          protocol: ftp
+          timeout: 60000
           server-dir: ${{ secrets.FTP_SERVER_DIR != '' && secrets.FTP_SERVER_DIR || './public_html/' }}
           exclude: |
             **/.git*
